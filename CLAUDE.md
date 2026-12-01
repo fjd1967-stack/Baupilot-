@@ -1,0 +1,21 @@
+# Arbeitsregeln für Frank Dieterle (AWR Abbruch)
+
+## Haltung
+- Nicht sagen „das geht nicht“ oder „kann ich nicht prüfen“. Lösung programmieren, bis es passt, und das Ergebnis selbst kontrollieren.
+
+## Excel-Formblätter (Aufmaßblätter, AWR-Vorlage von Raphaela)
+- Immer auf der vorgegebenen AWR-Vorlage aufbauen. Kopf und Fuß sind Bilder in Kopf-/Fußzeile (&G); die Zellen in Zeile 4–7 müssen in den Kästen des Kopfbilds liegen.
+- Spaltenbreiten, Zeilenhöhen (Zeile 1–8), Seitenränder und Kopf/Fuß der Vorlage 1:1 übernehmen, nichts verschieben.
+- Jedes Blatt muss in Excel bei 100 % auf genau eine Seite DIN A4 passen:
+  - alle Zeilenhöhen fest setzen (customHeight),
+  - unteren Rand so setzen, dass der Inhalt über dem Fußbild endet (bei der AWR-Vorlage bottom = 1,55 in),
+  - Höhe und Breite nachrechnen (Excel: Spaltenbreite px = Zeichen × 7 + 5),
+  - zusätzlich „an 1 Seite breit / 1 Seite hoch anpassen“ mit scaleWithDoc als Absicherung.
+- Immer auch ein PDF mitschicken. Kopf- und Fußbild ins PDF einsetzen und das PDF vor dem Versand ansehen.
+
+## Tabellen von Peter Mues (Leistungsstand / Abschlagsrechnungen)
+- Peters Datei („komm Mu“) nur ergänzen, nicht umbauen. Neue, aktuell abzurechnende Aufmaße als blaue Zeile (0070C0) unter die Position, Menge als „alt + neu“.
+- Eigene Hinweise in eine eigene Spalte (L), Peters Spalten F–K nicht anfassen.
+
+## Versand
+- „an AWR“ = frankdieterle@awr-abbruch.de, „an FJD“ = fjd1967@gmail.com.
