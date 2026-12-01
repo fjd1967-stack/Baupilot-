@@ -20,3 +20,4 @@
 
 ## Versand
 - „an AWR“ = frankdieterle@awr-abbruch.de, „an FJD“ = fjd1967@gmail.com.
+- Abschlagsrechnung (AR) nach Peters Vorgabe: aus der Arbeitskopie „komm Mu“ die Spalten F bis Ende (interne Spalten) löschen, ohne Namenskürzel speichern („… Ermittlung Leistungsstand ARxx- BV …xlsx“). Dazu ein PDF; feste Seitenumbrüche an Peters Blockanfängen („A: Leistungen Einheitspreisvertrag“ / „B: Leistungen Nachträge“), Skalierung so, dass jeder Block auf eine Seite passt. Die Rechnung selbst macht die Buchhaltung (Helena Schmude / Sabrina Thimig).
