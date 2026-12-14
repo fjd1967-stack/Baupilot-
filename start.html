@@ -159,7 +159,7 @@
   $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) waehle(b.dataset.g); });
 
   // Offline-Fähigkeit vorbereiten, bevor es losgeht
-  var swBereit = ('serviceWorker' in navigator) ? navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).catch(function () {}) : Promise.resolve();
+  var swBereit = ('serviceWorker' in navigator) ? navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function () { return navigator.serviceWorker.ready; }).catch(function () {}) : Promise.resolve();
 
   $('f').addEventListener('submit', function (e) {
     e.preventDefault();
