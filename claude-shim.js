@@ -25,7 +25,7 @@
     try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) {}
   }
   ME = ME || { name: 'Gast', firma: '', rolle: 'mitglied', funktionen: [], variante: 'polier' };
-  var FD = LOKAL ? PROFIL : (sync('/api/firma') || {}), PR = LOKAL ? { handy: PROFIL.tel, email: PROFIL.mail } : (sync('/api/profil') || {});
+  var FD = LOKAL ? Object.assign({}, PROFIL, { name: PROFIL.firma || '' }) : (sync('/api/firma') || {}), PR = LOKAL ? { handy: PROFIL.tel, email: PROFIL.mail } : (sync('/api/profil') || {});
   ROLLE.chef = ME.rolle === 'chef';
   var F = { name: FD.name || ME.firma || '', strasse: FD.strasse || '', plz: FD.plz || '', ort: FD.ort || '', tel: FD.tel || '', fax: FD.fax || '', belegvorlage: FD.belegvorlage || '', belegkategorien: FD.belegkategorien, mail: FD.mail || '', web: FD.web || '' };
   window.__ME = ME; window.__F = F;
