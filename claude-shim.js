@@ -24,6 +24,7 @@
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); } catch (e) {}
   }
+  if (!LOKAL && ME) { try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {}); } catch (e) {} }
   ME = ME || { name: 'Gast', firma: '', rolle: 'mitglied', funktionen: [], variante: 'polier' };
   var FD = LOKAL ? { name: PROFIL.firma || '', strasse: PROFIL.fstrasse || '', plz: PROFIL.fplz || '', ort: PROFIL.fort || '', tel: PROFIL.ftel || '', fax: PROFIL.ffax || '', mail: PROFIL.fmail || '', web: PROFIL.fweb || '' } : (sync('/api/firma') || {}), PR = LOKAL ? { handy: PROFIL.tel, email: PROFIL.mail, zusatz: PROFIL.zusatz } : (sync('/api/profil') || {});
   ROLLE.chef = ME.rolle === 'chef';

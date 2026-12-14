@@ -31,7 +31,7 @@
 <script>(function(){var n=(window.SITE||{}).name;if(!n)return;var e=document.querySelectorAll("[data-name]");for(var i=0;i<e.length;i++)e[i].textContent=n;document.title=document.title.replace(/STEMMWERK/g,n);})();</script>
 <script src="install.js" data-app-name="STEMMWERK" data-color="#0f2238" defer></script>
 <script>
-  if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
+  if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   addEventListener('load', function () { if (/[?&]k=/.test(location.search)) document.getElementById('mail-hinweis').hidden = false; if (window.AppInstall && AppInstall.isStandalone()) document.getElementById('schon').hidden = false; });
 </script>
 </body>

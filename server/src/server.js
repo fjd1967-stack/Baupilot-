@@ -9,6 +9,7 @@ import { VARIANTEN, FUNKTIONEN, EINSTELLUNGEN, variante, darf, funktionenVon, be
 import { SPRACHEN, sprache } from './sprachen.js';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { kontoAnlegen } from './konto-anlegen.js';
 
 const TAG = 864e5, MIN = 6e4;
 const q = (sql, ...a) => db.prepare(sql).get(...a);
@@ -41,6 +42,8 @@ function wer(req) {
 }
 const braucheAnmeldung = req => { const u = wer(req); if (!u) throw new Fehler(401, 'Bitte anmelden.'); return u; };
 const braucheChef = req => { const u = braucheAnmeldung(req); if (u.rolle !== 'chef') throw new Fehler(403, 'Nur der Chef darf das.'); return u; };
+const istBetreiber = u => !!u && cfg.betreiber.includes(String(u.kontakt || '').toLowerCase());
+const braucheBetreiber = req => { const u = braucheAnmeldung(req); if (!istBetreiber(u)) throw new Fehler(403, 'Nur für den Betreiber.'); return u; };
 const braucheAktiv = u => { if (u.status !== 'aktiv') throw new Fehler(402, 'Das Abo ist nicht aktiv.'); };
 
 function linkMail(nutzerId, art, minuten) {
@@ -55,7 +58,7 @@ function nimmToken(t, art) {
 async function loginMail(nutzerRow) {
   if (!nutzerRow.kontakt.includes('@')) return;
   const t = linkMail(nutzerRow.id, 'login', 15);
-  await sende(nutzerRow.kontakt, `Anmeldung ${cfg.appName}`, `Hallo ${nutzerRow.name},\n\nmit diesem Link meldest du dich an (15 Minuten gültig, nur einmal nutzbar):\n${cfg.baseUrl}/api/login/verify?t=${t}\n\nWenn du das nicht warst, ignoriere diese Mail.`);
+  return await sende(nutzerRow.kontakt, `Anmeldung ${cfg.appName}`, `Hallo ${nutzerRow.name},\n\nmit diesem Link meldest du dich an (15 Minuten gültig, nur einmal nutzbar):\n${cfg.baseUrl}/api/login/verify?t=${t}\n\nWenn du das nicht warst, ignoriere diese Mail.`);
 }
 export async function einladen(konto, n) {
   const t = zufall();
@@ -116,9 +119,23 @@ route('POST', '/api/logout', (req, b, ip, url, res) => {
 
 route('GET', '/api/me', req => {
   const u = braucheAnmeldung(req);
-  return { name: u.name, rolle: u.rolle, variante: u.rolle === 'chef' ? 'bauleiter' : variante(u.variante), funktionen: funktionenVon(u), funktionenText: Object.fromEntries(funktionenVon(u).map(k => [k, FUNKTIONEN[k]])), ki: !!u.ki, sprache: sprache(u.sprache), spracheGesetzt: !!u.sprache_gesetzt, sprachen: Object.fromEntries(Object.entries(SPRACHEN).map(([k, v]) => [k, v.nativ])), firma: u.firma, status: u.status, gebucht: u.gebucht, kiGebucht: u.ki_gebucht, angelegt: q('SELECT COUNT(*) c FROM nutzer WHERE konto=?', u.konto).c };
+  return { betreiber: istBetreiber(u), name: u.name, rolle: u.rolle, variante: u.rolle === 'chef' ? 'bauleiter' : variante(u.variante), funktionen: funktionenVon(u), funktionenText: Object.fromEntries(funktionenVon(u).map(k => [k, FUNKTIONEN[k]])), ki: !!u.ki, sprache: sprache(u.sprache), spracheGesetzt: !!u.sprache_gesetzt, sprachen: Object.fromEntries(Object.entries(SPRACHEN).map(([k, v]) => [k, v.nativ])), firma: u.firma, status: u.status, gebucht: u.gebucht, kiGebucht: u.ki_gebucht, angelegt: q('SELECT COUNT(*) c FROM nutzer WHERE konto=?', u.konto).c };
 });
 
+// Betreiber: getrennte Zugänge (eigenes Konto, eigene Daten) für Kollegen anlegen und auflisten
+route('GET', '/api/betreiber', req => {
+  braucheBetreiber(req);
+  return { konten: alle("SELECT k.id, k.firma, k.status, k.erstellt, n.name, n.kontakt, (SELECT COUNT(*) FROM nutzer x WHERE x.konto=k.id) AS nutzer FROM konto k LEFT JOIN nutzer n ON n.konto=k.id AND n.rolle='chef' ORDER BY k.id") };
+});
+route('POST', '/api/betreiber/konto', async (req, b) => {
+  const u = braucheBetreiber(req); begrenze('betreiber:' + u.id, 60, 60 * MIN);
+  const email = kontakt(b.email), name = norm(b.name), firma = norm(b.firma) || name;
+  if (!mailOk(email)) throw new Fehler(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
+  if (name.length < 2) throw new Fehler(400, 'Bitte den Namen eingeben.');
+  let r; try { r = kontoAnlegen({ firma, name, email, nutzer: b.nutzer || 5 }); } catch (e) { throw new Fehler(400, e.message); }
+  let mail = false; try { mail = !!await loginMail(q('SELECT * FROM nutzer WHERE id=?', r.nutzer)); } catch (e) { console.error(e); }
+  return { ok: true, konto: r.konto, mail };
+});
 route('GET', '/api/team', req => {
   const u = braucheChef(req);
   return { gebucht: u.gebucht, nutzer: alle('SELECT id,name,kontakt,rolle,variante,ki,sprache,eingeladen,angenommen FROM nutzer WHERE konto=? ORDER BY id', u.konto), kiGebucht: u.ki_gebucht, varianten: Object.fromEntries(Object.entries(VARIANTEN).map(([k, v]) => [k, v.name])) };

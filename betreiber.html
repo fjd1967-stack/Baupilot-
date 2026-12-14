@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zugänge verwalten</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="profil.css">
+<style>
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #ddd;vertical-align:top}
+  th{font-size:13px;color:#555}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><a class="logo" href="bau.html"><i></i><span data-name>STEMMWERK</span></a></header>
+  <main class="profil">
+    <h1>Zugänge verwalten</h1>
+    <p class="lead">Hier legst du für einen Kollegen einen <b>eigenen Zugang</b> an. Er hat seine eigenen Baustellen und Daten und sieht <b>nichts</b> von deinen Daten, und du nichts von seinen. Er bekommt sofort eine E-Mail mit dem Anmelde-Link.</p>
+    <p class="hilfe" id="kein" hidden>Diese Seite ist nur für den Betreiber freigeschaltet.</p>
+    <form id="nf" novalidate>
+      <div class="feld"><label for="name">Name des Kollegen</label><input id="name" autocomplete="off" required></div>
+      <div class="feld"><label for="mail">E-Mail des Kollegen</label><input id="mail" type="email" inputmode="email" autocomplete="off" required></div>
+      <div class="feld"><label for="firma">Firma (für Briefkopf, optional)</label><input id="firma" autocomplete="off" placeholder="z. B. AWR Abbruch GmbH"></div>
+      <p class="fehler" id="fehler" role="alert"></p>
+      <div class="knoepfe"><button class="btn gelb gross" type="submit" id="los">Zugang anlegen</button></div>
+      <p class="hilfe ok" id="ok" role="status"></p>
+    </form>
+    <h2 style="margin-top:28px">Alle Zugänge</h2>
+    <table><thead><tr><th>Name</th><th>E-Mail</th><th>Firma</th><th>Nutzer</th></tr></thead><tbody id="liste"><tr><td colspan="4">Lade …</td></tr></tbody></table>
+    <p class="hilfe">Zurück zur <a href="bau.html">App</a>.</p>
+  </main>
+</div>
+<script src="site.config.js"></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+  document.querySelectorAll('[data-name]').forEach(function(e){e.textContent=(window.SITE||{}).name||'STEMMWERK'});
+  function laden(){
+    fetch('/api/betreiber').then(function(r){
+      if(r.status===401){location.replace('login.html');return null}
+      if(r.status===403){$('kein').hidden=false;$('nf').hidden=true;$('liste').innerHTML='';return null}
+      return r.json();
+    }).then(function(j){
+      if(!j)return;
+      $('liste').innerHTML=j.konten.map(function(k){return '<tr><td>'+esc(k.name)+'</td><td>'+esc(k.kontakt)+'</td><td>'+esc(k.firma)+'</td><td>'+esc(k.nutzer)+'</td></tr>'}).join('')||'<tr><td colspan="4">Noch keine Zugänge.</td></tr>';
+    }).catch(function(){$('liste').innerHTML='<tr><td colspan="4">Keine Verbindung.</td></tr>'});
+  }
+  $('nf').addEventListener('submit',function(ev){
+    ev.preventDefault();$('fehler').textContent='';$('ok').textContent='';
+    var b={name:$('name').value.trim(),email:$('mail').value.trim().toLowerCase(),firma:$('firma').value.trim()};
+    if(b.name.length<2){$('fehler').textContent='Bitte den Namen eingeben.';return}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(b.email)){$('fehler').textContent='Bitte eine gültige E-Mail-Adresse eingeben.';return}
+    $('los').disabled=true;
+    fetch('/api/betreiber/konto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})
+      .then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})
+      .then(function(r){
+        $('los').disabled=false;
+        if(r.s!==200){$('fehler').textContent=r.j.fehler||'Das hat nicht geklappt.';return}
+        $('ok').textContent=r.j.mail?'✓ Zugang angelegt. '+b.name+' hat eine E-Mail mit dem Anmelde-Link bekommen.':'✓ Zugang angelegt. Die E-Mail ging nicht raus: '+b.name+' meldet sich selbst auf der Anmeldeseite mit '+b.email+' an.';
+        $('nf').reset();laden();
+      })
+      .catch(function(){$('los').disabled=false;$('fehler').textContent='Keine Verbindung.'});
+  });
+  laden();
+})();
+</script>
+</body>
+</html>

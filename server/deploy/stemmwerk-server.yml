@@ -1,0 +1,95 @@
+#cloud-config
+# STEMMWERK – Server richtet sich selbst ein.
+# Bei Hetzner beim Anlegen des Servers unter „Cloud config“ einfügen.
+# NUR die Werte im Block „DEINE ANGABEN“ ausfüllen (zwischen den Anführungszeichen), sonst nichts ändern.
+write_files:
+  - path: /root/stemmwerk-angaben.env
+    permissions: '0600'
+    content: |
+      # ===== DEINE ANGABEN =====
+      DOMAIN="stemmwerk-beispiel.de"
+      BETREIBER_EMAIL="deine@email.de"
+      BETREIBER_NAME="Frank Dieterle"
+      FIRMA="AWR Abbruch GmbH"
+      SMTP_HOST="smtp.ionos.de"
+      SMTP_USER="noreply@stemmwerk-beispiel.de"
+      SMTP_PASS="PASSWORT-DES-POSTFACHS"
+      # ===== ENDE =====
+  - path: /etc/ssh/sshd_config.d/99-haerten.conf
+    content: |
+      PermitRootLogin prohibit-password
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      MaxAuthTries 3
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+  - path: /usr/local/bin/stemmwerk-update
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      # Holt jede Nacht den neuesten Stand der App und startet neu, falls sich etwas geändert hat.
+      set -e
+      cd /opt/bau
+      alt=$(git rev-parse HEAD); git fetch -q origin main; git reset -q --hard origin/main
+      cd server/deploy
+      if [ "$alt" != "$(git rev-parse HEAD)" ] || [ "$1" = "--immer" ]; then docker compose up -d --build; fi
+      docker image prune -f >/dev/null
+  - path: /usr/local/bin/stemmwerk-sicherung
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      # Tägliche Kopie der Datenbank auf dem Server (14 Tage). Zusätzlich die Hetzner-Backups einschalten.
+      set -e
+      cd /opt/bau/server/deploy
+      tag=$(date +%F)
+      docker compose exec -T app node --disable-warning=ExperimentalWarning -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync('/data/app.db').exec(\"VACUUM INTO '/data/sicherung-$tag.db'\")" || true
+      docker compose exec -T app sh -c "find /data -name 'sicherung-*.db' -mtime +14 -delete" || true
+  - path: /etc/cron.d/stemmwerk
+    content: |
+      20 3 * * * root /usr/local/bin/stemmwerk-sicherung >> /var/log/stemmwerk.log 2>&1
+      40 3 * * * root /usr/local/bin/stemmwerk-update >> /var/log/stemmwerk.log 2>&1
+  - path: /usr/local/bin/stemmwerk-einrichten
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      # Einmalige Einrichtung beim ersten Start.
+      set -e
+      . /root/stemmwerk-angaben.env
+      git clone -q https://github.com/fjd1967-stack/baupilot- /opt/bau
+      cd /opt/bau/server/deploy
+      umask 077
+      {
+        echo "DOMAIN=$DOMAIN"
+        echo "BASE_URL=https://$DOMAIN"
+        echo "APP_SECRET=$(openssl rand -hex 48)"
+        echo "APP_NAME=STEMMWERK"
+        echo "BETREIBER_EMAIL=$BETREIBER_EMAIL"
+        echo "SMTP_HOST=$SMTP_HOST"
+        echo "SMTP_PORT=465"
+        echo "SMTP_USER=$SMTP_USER"
+        echo "SMTP_PASS=$SMTP_PASS"
+        echo "MAIL_FROM=\"STEMMWERK <$SMTP_USER>\""
+      } > .env
+      docker compose up -d --build
+      for i in $(seq 1 60); do docker compose exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break; sleep 5; done
+      extra=()
+      if [ "$FIRMA" = "AWR Abbruch GmbH" ]; then extra=(--strasse "Am Guten Mann 1" --plz 56218 --ort "Mülheim-Kärlich" --tel "+49 26 30 / 96 26-0" --fax "+49 26 30 / 96 26-26" --mail info@awr-abbruch.de --web www.awr-abbruch.de --belegvorlage awr); fi
+      docker compose exec -T app node --disable-warning=ExperimentalWarning src/konto-anlegen.js --firma "$FIRMA" --name "$BETREIBER_NAME" --email "$BETREIBER_EMAIL" --nutzer 20 "${extra[@]}" || true
+      echo "STEMMWERK eingerichtet: https://$DOMAIN"
+package_update: true
+package_upgrade: true
+packages: [ ufw, fail2ban, unattended-upgrades, docker.io, docker-compose-v2, git, openssl ]
+runcmd:
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw --force enable
+  - systemctl enable --now fail2ban docker
+  - systemctl restart ssh
+  - /usr/local/bin/stemmwerk-einrichten >> /var/log/stemmwerk.log 2>&1

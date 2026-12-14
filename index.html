@@ -204,7 +204,7 @@
       document.getElementById('kauf-meldung').textContent = 'Der Verkauf startet in Kürze. Gewählt: ' + k + ' Nutzer.';
     });
   })();
-  if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
+  if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 </script>
 <script src="demo.js"></script>
 </body>

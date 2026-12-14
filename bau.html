@@ -243,7 +243,7 @@ input::placeholder,textarea::placeholder{font-weight:400}
 <script>(function(){var M={bt:'bautagebuch',bespr:'dokumente',intern:'dokumente',todo:'aufgaben',info:'information',ae:'arbeitseinteilung',order:'anfragen',bl:'aufgaben',doku:'dokumente',schrift:'dokumente',anfr:'anfragen',belege:'belege'};
 function gate(){var f=(window.__ME&&__ME.funktionen)||[];document.querySelectorAll('#rubs [data-rub]').forEach(function(b){var k=M[b.dataset.rub];if(k&&f.indexOf(k)<0)b.style.display='none'})}
 gate();new MutationObserver(gate).observe(document.getElementById('rubs')||document.body,{childList:true,subtree:true});
-var h=document.querySelector('.brand');if(h&&window.__ME){var s=document.createElement('small');s.textContent=((window.__F&&__F.name)||__ME.firma)+' · '+(window.__ZUSATZ||__ME.name);h.appendChild(s);if(window.__LOKAL){var l=document.createElement('a');l.href='start.html?aendern=1';l.textContent='  ✎ Firma / Daten ändern';l.style.cssText='margin-left:8px;color:inherit;text-decoration:underline';s.appendChild(l)}}})();</script>
+var h=document.querySelector('.brand');if(h&&window.__ME){var s=document.createElement('small');s.textContent=((window.__F&&__F.name)||__ME.firma)+' · '+(window.__ZUSATZ||__ME.name);h.appendChild(s);if(window.__LOKAL){var l=document.createElement('a');l.href='start.html?aendern=1';l.textContent='  ✎ Firma / Daten ändern';l.style.cssText='margin-left:8px;color:inherit;text-decoration:underline';s.appendChild(l)}if(__ME.betreiber){var z=document.createElement('a');z.href='betreiber.html';z.textContent='  👥 Zugänge verwalten';z.style.cssText='margin-left:8px;color:inherit;text-decoration:underline';s.appendChild(z)}}})();</script>
 <main class="wrap" id="main"></main>
 <div class="panel" id="panel" hidden><div class="box" role="dialog" aria-modal="true"></div></div>
 <div class="status" id="status" role="status"></div>
@@ -1799,6 +1799,10 @@ async function restoreAll(file){
     await restoreData(all, zip, msg);
   }catch(err){ console.error(err); msg('Wiederherstellen fehlgeschlagen: '+(err?.message||err?.code||'Fehler')); }
 }
+const bkTyp = (x, b) => { const t = x.typ || x.type || x.mime; if(t && /\//.test(t)) return t;
+  const n = String(x.name||'').toLowerCase(), E = {pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',json:'application/json',txt:'text/plain',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+  const ext = (/\.([a-z0-9]+)$/.exec(n)||[])[1]; if(ext && E[ext]) return E[ext];
+  if(b[0]===0x25 && b[1]===0x50) return 'application/pdf'; if(b[0]===0x89 && b[1]===0x50) return 'image/png'; if(b[0]===0x7b) return 'application/json'; return 'image/jpeg'; };
 async function restoreData(all, zip, msg){
   try{
     if(!all.meta || !['BauPilot','STEMMWERK'].includes(all.meta.app)) return msg('Das ist keine STEMMWERK-Sicherung.');
@@ -1819,7 +1823,7 @@ async function restoreData(all, zip, msg){
         if((k==='photos'||k==='fotos'||k==='dateien') && Array.isArray(v)){
           for(const x of v){ if(!x || !x.datei) continue; const zf = zip && zip.file(x.datei);
             if(zf && x.id && !x.data){ let ok = false; try{ ok = (await fetch('_blob/'+x.id)).ok; }catch(e){}
-              if(!ok && ass){ try{ const bytes = await zf.async('uint8array'); const pdf = bytes[0]===0x25 && bytes[1]===0x50; const blob = new Blob([bytes], {type: pdf?'application/pdf':'image/jpeg'}); const r = await ass.upload(blob, {type: blob.type}); if(r && r.id){ x.id = r.id; if(r.url) x.url = r.url; nUp++; } }catch(e){ console.error(e); nMiss++; } }
+              if(!ok && ass){ try{ const bytes = await zf.async('uint8array'); const blob = new Blob([bytes], {type: bkTyp(x, bytes)}); const r = await ass.upload(blob, {type: blob.type}); if(r && r.id){ x.id = r.id; if(r.url) x.url = r.url; nUp++; } }catch(e){ console.error(e); nMiss++; } }
               else if(!ok) nMiss++; }
             delete x.datei; }
         } else await fixPhotos(v);
@@ -2000,7 +2004,7 @@ async function exportAll(only){
     for(const [k,v] of Object.entries(o)){
       if((k==='photos'||k==='fotos'||k==='dateien') && Array.isArray(v)){
         for(const x of v){
-          if(x && x.id && !x.data){ try{ const r = await fetch('_blob/'+x.id); if(!r.ok) throw 0; zip.file(`bilder/${tag}_${x.id}.jpg`, await r.blob()); x.datei = `bilder/${tag}_${x.id}.jpg`; nPh++; }catch(e){ nFail++; } }
+          if(x && x.id && !x.data){ try{ const r = await fetch('_blob/'+x.id); if(!r.ok) throw 0; const bl = await r.blob(); if(bl.type && !x.typ) x.typ = bl.type; zip.file(`bilder/${tag}_${x.id}.jpg`, bl); x.datei = `bilder/${tag}_${x.id}.jpg`; nPh++; }catch(e){ nFail++; } }
         }
       } else await walk(v, tag);
     }

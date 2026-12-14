@@ -74,7 +74,7 @@
   function uebersetzen(texte, nach) {
     if (OHNE_SERVER) return googleUebersetzen(texte, nach);
     return post('/api/uebersetzen', { texte: texte, nach: nach }).then(function (r) { return r.texte; }).catch(function (e) {
-      if (e && (e.status === 404 || e.status === 405 || e.status === 501 || e.status === undefined)) { OHNE_SERVER = true; return googleUebersetzen(texte, nach); }
+      if (e && (e.status === 404 || e.status === 405 || e.status === 501 || e.status === 503 || e.status === undefined)) { OHNE_SERVER = true; return googleUebersetzen(texte, nach); }
       throw e;
     });
   }
