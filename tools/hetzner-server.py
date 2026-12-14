@@ -5,6 +5,7 @@ Der API-Schlüssel wird nicht hier eingetragen: der Netzwerk-Proxy setzt ihn fü
 Aufruf:  python3 tools/hetzner-server.py typen            -> verfügbare Servertypen/Standorte
          python3 tools/hetzner-server.py anlegen [TYP] [STANDORT]
          python3 tools/hetzner-server.py status
+         python3 tools/hetzner-server.py warten           -> bis https://…/api/health antwortet (max. 25 Min.)
 """
 import json, os, secrets, sys, urllib.request, urllib.error
 
@@ -55,8 +56,23 @@ def status():
     print(json.dumps({'id': s['id'], 'status': s['status'], 'ip': s['public_net']['ipv4']['ip'], 'typ': s['server_type']['name'],
                       'ort': s['datacenter']['location']['name'], 'backups': bool(s.get('backup_window'))}, ensure_ascii=False))
 
+def warten(minuten=25):
+    import time
+    s = server()
+    if not s: sys.exit('kein Server')
+    url = 'https://' + s['public_net']['ipv4']['ip'].replace('.', '-') + '.sslip.io/api/health'
+    ende = time.time() + minuten * 60
+    while time.time() < ende:
+        try:
+            with urllib.request.urlopen(url, timeout=10) as r:
+                if r.status == 200: print('läuft:', url); return
+        except Exception: pass
+        time.sleep(20)
+    sys.exit('noch nicht erreichbar: ' + url)
+
 if __name__ == '__main__':
     a = sys.argv[1:] or ['status']
     if a[0] == 'typen': typen()
     elif a[0] == 'anlegen': anlegen(a[1] if len(a) > 1 else 'cx22', a[2] if len(a) > 2 else 'nbg1')
+    elif a[0] == 'warten': warten()
     else: status()

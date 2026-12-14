@@ -2,6 +2,11 @@
 
 Diese Datei ist das „Gedächtnis“ für den Server: was gebaut ist, was Frank tun muss, was danach passiert.
 
+## Aktueller Stand (14.12.2026)
+- Alles programmiert, getestet und auf `main`. Server-Anlage per `tools/hetzner-server.py` vorbereitet.
+- **Wartet auf:** gültigen Hetzner-API-Token (Projekt „STEMMWERK“, Lesen & Schreiben) im sicheren Eingabefeld für `api.hetzner.cloud`. Der bisher gespeicherte Wert wird von Hetzner abgelehnt (401).
+- Danach: `python3 tools/hetzner-server.py anlegen cx22 nbg1` → `warten` → Frank den ersten Anmelde-Link geben → Umzug der Daten (ZIP aus alter App) begleiten.
+
 ## Ziel
 - Frank nutzt STEMMWERK auf iPhone und Windows-Rechner mit **denselben Daten** (Abgleich über den Server, ca. alle 6 Sekunden).
 - Kollegen bekommen zum Testen einen **eigenen Zugang mit eigenen Daten**. Sie sehen nichts von Franks Daten und Frank nichts von ihren.
