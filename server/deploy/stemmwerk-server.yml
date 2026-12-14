@@ -6,14 +6,18 @@ write_files:
   - path: /root/stemmwerk-angaben.env
     permissions: '0600'
     content: |
-      # ===== DEINE ANGABEN =====
-      DOMAIN="stemmwerk-beispiel.de"
-      BETREIBER_EMAIL="deine@email.de"
+      # ===== ANGABEN =====
+      # DOMAIN leer lassen = Adresse wird automatisch aus der Server-IP gebildet (z. B. 1-2-3-4.sslip.io), keine eigene Domain nötig.
+      DOMAIN=""
+      BETREIBER_EMAIL="frank@stemmwerk.local"
       BETREIBER_NAME="Frank Dieterle"
       FIRMA="AWR Abbruch GmbH"
-      SMTP_HOST="smtp.ionos.de"
-      SMTP_USER="noreply@stemmwerk-beispiel.de"
-      SMTP_PASS="PASSWORT-DES-POSTFACHS"
+      # Einmaliger Anmelde-Schlüssel für den ersten Login (langer Zufallswert)
+      EINRICHT_TOKEN=""
+      # E-Mail-Versand ist freiwillig (Anmeldung geht auch per QR-Code und WhatsApp-Link)
+      SMTP_HOST=""
+      SMTP_USER=""
+      SMTP_PASS=""
       # ===== ENDE =====
   - path: /etc/ssh/sshd_config.d/99-haerten.conf
     content: |
@@ -59,6 +63,7 @@ write_files:
       # Einmalige Einrichtung beim ersten Start.
       set -e
       . /root/stemmwerk-angaben.env
+      if [ -z "$DOMAIN" ]; then IP=$(curl -s http://169.254.169.254/hetzner/v1/metadata/public-ipv4); DOMAIN="${IP//./-}.sslip.io"; fi
       git clone -q https://github.com/fjd1967-stack/baupilot- /opt/bau
       cd /opt/bau/server/deploy
       umask 077
@@ -68,11 +73,12 @@ write_files:
         echo "APP_SECRET=$(openssl rand -hex 48)"
         echo "APP_NAME=STEMMWERK"
         echo "BETREIBER_EMAIL=$BETREIBER_EMAIL"
+        echo "EINRICHT_TOKEN=$EINRICHT_TOKEN"
         echo "SMTP_HOST=$SMTP_HOST"
         echo "SMTP_PORT=465"
         echo "SMTP_USER=$SMTP_USER"
         echo "SMTP_PASS=$SMTP_PASS"
-        echo "MAIL_FROM=\"STEMMWERK <$SMTP_USER>\""
+        if [ -n "$SMTP_USER" ]; then echo "MAIL_FROM=\"STEMMWERK <$SMTP_USER>\""; fi
       } > .env
       docker compose up -d --build
       for i in $(seq 1 60); do docker compose exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break; sleep 5; done
@@ -82,7 +88,7 @@ write_files:
       echo "STEMMWERK eingerichtet: https://$DOMAIN"
 package_update: true
 package_upgrade: true
-packages: [ ufw, fail2ban, unattended-upgrades, docker.io, docker-compose-v2, git, openssl ]
+packages: [ ufw, fail2ban, unattended-upgrades, docker.io, docker-compose-v2, git, openssl, curl ]
 runcmd:
   - ufw default deny incoming
   - ufw default allow outgoing

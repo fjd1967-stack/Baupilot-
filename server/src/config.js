@@ -25,6 +25,8 @@ export const cfg = {
   smtp: { host: e.SMTP_HOST || '', port: +e.SMTP_PORT || 465, user: e.SMTP_USER || '', pass: e.SMTP_PASS || '', from: e.MAIL_FROM || '' },
   // Betreiber (z. B. Frank): darf unter /betreiber.html getrennte Zugänge für Kollegen anlegen. Komma-Liste von E-Mails.
   betreiber: String(e.BETREIBER_EMAIL || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+  // Einmaliger Anmelde-Schlüssel für den Betreiber beim ersten Start (ohne E-Mail): https://DOMAIN/api/login/verify?t=EINRICHT_TOKEN
+  einrichtToken: e.EINRICHT_TOKEN || '',
   secureCookie: (e.BASE_URL || '').startsWith('https://')
 };
 if (cfg.secureCookie && cfg.secret === 'nur-fuer-tests-aendern') throw new Error('APP_SECRET muss gesetzt sein.');

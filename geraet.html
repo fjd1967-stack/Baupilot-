@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Weiteres Gerät anmelden</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="profil.css">
+<style>#qr{background:#fff;padding:14px;display:inline-block;border-radius:8px;margin:12px 0}#qr img,#qr canvas{display:block}</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><a class="logo" href="bau.html"><i></i><span data-name>STEMMWERK</span></a></header>
+  <main class="profil">
+    <h1>Weiteres Gerät anmelden</h1>
+    <p class="lead">So meldest du z. B. dein iPhone mit deinem Zugang an. Danach siehst du auf beiden Geräten dieselben Daten.</p>
+    <ol>
+      <li>Auf dem anderen Gerät die <b>Kamera</b> öffnen und auf den Code halten.</li>
+      <li>Den Link antippen. Fertig, das Gerät bleibt angemeldet.</li>
+      <li>iPhone: in Safari Teilen → „Zum Home-Bildschirm“.</li>
+    </ol>
+    <div id="qr"></div>
+    <p class="hilfe">Der Code gilt <b>15 Minuten</b> und nur <b>einmal</b>. Gib ihn niemandem weiter, er öffnet deinen Zugang.</p>
+    <p><button class="btn" id="neu" type="button">Neuen Code erzeugen</button> <button class="btn" id="kopie" type="button">Link kopieren</button></p>
+    <p class="fehler" id="fehler" role="alert"></p>
+    <p class="hilfe">Zurück zur <a href="bau.html">App</a>.</p>
+  </main>
+</div>
+<script src="site.config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)}, link='';
+  document.querySelectorAll('[data-name]').forEach(function(e){e.textContent=(window.SITE||{}).name||'STEMMWERK'});
+  function neu(){
+    $('fehler').textContent=''; $('qr').innerHTML='';
+    fetch('/api/geraet-link',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      .then(function(r){if(r.status===401){location.replace('login.html');return null}return r.json()})
+      .then(function(j){if(!j)return; if(!j.link){$('fehler').textContent=j.fehler||'Das hat nicht geklappt.';return}
+        link=j.link; if(window.QRCode) new QRCode($('qr'),{text:link,width:240,height:240}); else $('qr').textContent=link;})
+      .catch(function(){$('fehler').textContent='Keine Verbindung.'});
+  }
+  $('neu').onclick=neu;
+  $('kopie').onclick=function(){ if(!link)return; (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){$('kopie').textContent='✓ Kopiert'},function(){prompt('Link:',link)}); };
+  neu();
+})();
+</script>
+</body>
+</html>

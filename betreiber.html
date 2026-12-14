@@ -18,7 +18,7 @@
   <header class="top"><a class="logo" href="bau.html"><i></i><span data-name>STEMMWERK</span></a></header>
   <main class="profil">
     <h1>Zugänge verwalten</h1>
-    <p class="lead">Hier legst du für einen Kollegen einen <b>eigenen Zugang</b> an. Er hat seine eigenen Baustellen und Daten und sieht <b>nichts</b> von deinen Daten, und du nichts von seinen. Er bekommt sofort eine E-Mail mit dem Anmelde-Link.</p>
+    <p class="lead">Hier legst du für einen Kollegen einen <b>eigenen Zugang</b> an. Er hat seine eigenen Baustellen und Daten und sieht <b>nichts</b> von deinen Daten, und du nichts von seinen. Du bekommst einen Anmelde-Link, den du ihm per WhatsApp schickst.</p>
     <p class="hilfe" id="kein" hidden>Diese Seite ist nur für den Betreiber freigeschaltet.</p>
     <form id="nf" novalidate>
       <div class="feld"><label for="name">Name des Kollegen</label><input id="name" autocomplete="off" required></div>
@@ -60,7 +60,7 @@
       .then(function(r){
         $('los').disabled=false;
         if(r.s!==200){$('fehler').textContent=r.j.fehler||'Das hat nicht geklappt.';return}
-        $('ok').textContent=r.j.mail?'✓ Zugang angelegt. '+b.name+' hat eine E-Mail mit dem Anmelde-Link bekommen.':'✓ Zugang angelegt. Die E-Mail ging nicht raus: '+b.name+' meldet sich selbst auf der Anmeldeseite mit '+b.email+' an.';
+        $('ok').innerHTML='✓ Zugang für '+esc(b.name)+' angelegt.'+(r.j.mail?' Er hat eine E-Mail mit dem Anmelde-Link bekommen.':'')+'<br>Anmelde-Link (7 Tage gültig, nur einmal nutzbar) – per WhatsApp schicken:<br><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent('Hallo '+b.name.split(' ')[0]+', hier ist dein Zugang zu STEMMWERK (einmal antippen, dann bleibst du angemeldet): '+r.j.link)+'">WhatsApp</a> <input readonly style="width:100%;margin-top:6px" value="'+esc(r.j.link)+'" onclick="this.select()">';
         $('nf').reset();laden();
       })
       .catch(function(){$('los').disabled=false;$('fehler').textContent='Keine Verbindung.'});

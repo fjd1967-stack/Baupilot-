@@ -16,27 +16,19 @@ Diese Datei ist das „Gedächtnis“ für den Server: was gebaut ist, was Frank
 - Übersetzung ohne KI-Schlüssel (Google, wie im Probelauf), Wetter, Teilen-Ziel für Android.
 - Getestet mit echtem Docker-Aufbau und Browser: Wiederherstellen, iPhone ↔ Rechner, Kollege sieht nichts von Frank, Kollege kann keine Zugänge anlegen.
 
-## Was nur Frank tun kann (Konten, Zahlung, Verträge)
-1. **Domain** kaufen (ca. 1 €/Monat), z. B. bei IONOS oder Strato. Name z. B. `stemmwerk-awr.de`.
-2. **Postfach** für die Anmelde-Links: beim Domain-Anbieter ein E-Mail-Postfach anlegen, z. B. `noreply@stemmwerk-awr.de`, und Passwort notieren. (SMTP mit SSL, Port 465.)
-3. **Hetzner-Konto** anlegen (hetzner.com → Cloud), Zahlungsdaten hinterlegen.
-4. **Server anlegen** in der Hetzner Cloud Console:
-   - Standort: Nürnberg oder Falkenstein (Deutschland)
-   - Image: **Ubuntu 24.04**
-   - Typ: kleinster „Shared vCPU“ (z. B. CX22, ca. 4–5 €/Monat)
-   - **Backups** einschalten (+20 %, ca. 1 €/Monat)
-   - Unter „Cloud config“ den Inhalt von `server/deploy/stemmwerk-server.yml` einfügen und oben **DEINE ANGABEN** ausfüllen (Domain, eigene E-Mail, Postfach-Daten).
-   - Erstellen. Die angezeigte **IPv4-Adresse** notieren.
-5. **Domain auf den Server zeigen lassen**: beim Domain-Anbieter in den DNS-Einstellungen einen **A-Eintrag** für die Domain (und `www`) auf die IPv4-Adresse setzen.
-6. **Auftragsverarbeitungsvertrag** bei Hetzner abschließen (Cloud Console → Konto → AV-Vertrag, online, ein paar Klicks).
-7. Nach ca. 15 Minuten: `https://DOMAIN/login.html` öffnen, eigene E-Mail eingeben, Link öffnen. Fertig.
+## Ablauf (neu: ohne eigene Domain und ohne Postfach)
+Was nur Frank tun kann (eigenes Konto, Zahlung, Vertrag):
+1. Bei hetzner.com → Cloud ein Konto anlegen und Zahlungsdaten hinterlegen.
+2. In der Hetzner Cloud Console ein Projekt „STEMMWERK“ anlegen → Sicherheit → **API-Tokens** → Token mit „Lesen & Schreiben“ erzeugen und in das sichere Eingabefeld eintragen, das Claude anzeigt (nicht in den Chat).
+3. Den **AV-Vertrag** bei Hetzner online abschließen.
 
-Kosten insgesamt ca. **6–7 € im Monat** (Server ca. 4–5 €, Backups ca. 1 €, Domain ca. 1 €).
+Was Claude dann macht:
+- `python3 tools/hetzner-server.py anlegen cx22 nbg1` → Server in Nürnberg, Ubuntu 24.04, Backups an, Cloud-Config aus `server/deploy/stemmwerk-server.yml` mit zufälligem Einricht-Schlüssel.
+- Adresse ohne Domain: `https://<IP-mit-Bindestrichen>.sslip.io` (HTTPS-Zertifikat automatisch). Eine eigene Domain kann später ergänzt werden (DOMAIN in `.env`, A-Eintrag setzen).
+- Frank bekommt den **ersten Anmelde-Link** (einmal nutzbar, 14 Tage). Weitere Geräte: in der App „📱 Weiteres Gerät“ → QR-Code. Kollegen: „👥 Zugänge verwalten“ → Link per WhatsApp.
+- Anmeldung bleibt bestehen, solange das Gerät die App mindestens einmal im Jahr öffnet (Sitzung verlängert sich bei Nutzung selbst).
 
-## Danach
-- Auf iPhone und Rechner jeweils `https://DOMAIN/login.html` → Link aus der E-Mail öffnen. Auf dem iPhone in Safari: Teilen → „Zum Home-Bildschirm“.
-- Alte Daten einmal einlesen (nur an **einem** Gerät): ⚙ Baustelle → „Sicherung wiederherstellen“.
-- Kollegen: oben „👥 Zugänge verwalten“ → Name + E-Mail → „Zugang anlegen“.
+Kosten ca. 5–6 € im Monat (Server + Backups). Ohne Postfach werden keine E-Mails verschickt; Mailversand aus der App (Protokolle usw.) braucht später ein Postfach (SMTP in `.env`).
 
 ## Technik (für Claude)
 - Server-Ordner auf dem Server: `/opt/bau`, Einstellungen `/opt/bau/server/deploy/.env`, Protokoll `/var/log/stemmwerk.log`.

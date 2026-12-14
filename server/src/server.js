@@ -33,11 +33,12 @@ setInterval(() => { const t = jetzt(); for (const [k, v] of zaehler) if (!v.some
 
 const cookie = (n, v, sek) => `${n}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sek}${cfg.secureCookie ? '; Secure' : ''}`;
 function sitzungNeu(nutzerId) {
-  const t = zufall(); lauf('INSERT INTO sitzung(hash,nutzer,ablauf) VALUES(?,?,?)', hash(t), nutzerId, jetzt() + 30 * TAG); return t;
+  const t = zufall(); lauf('INSERT INTO sitzung(hash,nutzer,ablauf) VALUES(?,?,?)', hash(t), nutzerId, jetzt() + 365 * TAG); return t;
 }
 function wer(req) {
   const t = /(?:^|; )sid=([^;]+)/.exec(req.headers.cookie || '')?.[1]; if (!t) return null;
-  const s = q('SELECT nutzer FROM sitzung WHERE hash=? AND ablauf>?', hash(t), jetzt()); if (!s) return null;
+  const s = q('SELECT nutzer, ablauf FROM sitzung WHERE hash=? AND ablauf>?', hash(t), jetzt()); if (!s) return null;
+  if (s.ablauf - jetzt() < 335 * TAG) lauf('UPDATE sitzung SET ablauf=? WHERE hash=?', jetzt() + 365 * TAG, hash(t));
   return q('SELECT n.*, k.status, k.nutzer AS gebucht, k.ki_gebucht, k.firma FROM nutzer n JOIN konto k ON k.id=n.konto WHERE n.id=?', s.nutzer);
 }
 const braucheAnmeldung = req => { const u = wer(req); if (!u) throw new Fehler(401, 'Bitte anmelden.'); return u; };
@@ -108,10 +109,14 @@ route('POST', '/api/login', async (req, b, ip) => {
 route('GET', '/api/login/verify', (req, b, ip, url, res) => {
   const t = nimmToken(url.searchParams.get('t'), 'login');
   const s = sitzungNeu(t.nutzer);
-  res.setHeader('Set-Cookie', cookie('sid', s, 30 * TAG / 1000));
-  return { redirect: '/app.html' };
+  res.setHeader('Set-Cookie', cookie('sid', s, 365 * TAG / 1000));
+  return { redirect: '/bau.html' };
 });
 
+route('POST', '/api/geraet-link', req => {
+  const u = braucheAnmeldung(req); begrenze('geraet:' + u.id, 20, 60 * MIN);
+  return { link: `${cfg.baseUrl}/api/login/verify?t=${linkMail(u.id, 'login', 15)}`, minuten: 15 };
+});
 route('POST', '/api/logout', (req, b, ip, url, res) => {
   const t = /(?:^|; )sid=([^;]+)/.exec(req.headers.cookie || '')?.[1]; if (t) lauf('DELETE FROM sitzung WHERE hash=?', hash(t));
   res.setHeader('Set-Cookie', cookie('sid', '', 0)); return { ok: true };
@@ -134,7 +139,7 @@ route('POST', '/api/betreiber/konto', async (req, b) => {
   if (name.length < 2) throw new Fehler(400, 'Bitte den Namen eingeben.');
   let r; try { r = kontoAnlegen({ firma, name, email, nutzer: b.nutzer || 5 }); } catch (e) { throw new Fehler(400, e.message); }
   let mail = false; try { mail = !!await loginMail(q('SELECT * FROM nutzer WHERE id=?', r.nutzer)); } catch (e) { console.error(e); }
-  return { ok: true, konto: r.konto, mail };
+  return { ok: true, konto: r.konto, mail, link: `${cfg.baseUrl}/api/login/verify?t=${linkMail(r.nutzer, 'login', 7 * 24 * 60)}` };
 });
 route('GET', '/api/team', req => {
   const u = braucheChef(req);
@@ -486,6 +491,14 @@ export const handler = async (req, res) => {
   }
 };
 
+// Erster Start ohne E-Mail: der Einricht-Schlüssel meldet den Betreiber einmal an (14 Tage gültig, nur einmal nutzbar)
+export function einrichtTokenSetzen() {
+  if (!cfg.einrichtToken || !cfg.betreiber.length) return false;
+  const n = q('SELECT id FROM nutzer WHERE kontakt=?', cfg.betreiber[0]); if (!n) return false;
+  if (q('SELECT 1 FROM token WHERE hash=?', hash(cfg.einrichtToken))) return false;
+  lauf('INSERT INTO token(hash,art,nutzer,ablauf) VALUES(?,?,?,?)', hash(cfg.einrichtToken), 'login', n.id, jetzt() + 14 * TAG); return true;
+}
 if (import.meta.url === `file://${process.argv[1]}`) {
+  einrichtTokenSetzen(); setInterval(einrichtTokenSetzen, MIN).unref();
   http.createServer(handler).listen(cfg.port, process.env.BIND || '127.0.0.1', () => console.log('Server läuft auf Port', cfg.port));
 }
