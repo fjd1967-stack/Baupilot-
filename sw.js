@@ -1,12 +1,12 @@
 // Minimaler Service Worker: macht die App installierbar und startet auch bei schlechtem Netz.
-const CACHE = 'app-shell-v20';
+const CACHE = 'app-shell-v21';
 const SHELL = ['./', './index.html', './danke.html', './app.html', './style.css', './site.config.js', './install.js', './demo.js', './profil.js', './profil.css', './firma.js', './blaetter.js', './app.js', './team.js', './konto.js', './sprachen.js', './woerter.js', './i18n.js', './login.html', './install.html', './start.html', './bau.html', './claude-shim.js', './bau-ext.js', './wetter.js', './bau.webmanifest', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== 'bp-geteilt').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Probelauf ohne Server: Dateien (Fotos, PDFs) liegen im Browser dieses Geräts und werden unter _blob/<id> ausgeliefert.
@@ -24,6 +24,20 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   const blobM = req.method === 'GET' && new URL(req.url).origin === location.origin && /\/_blob\/([\w-]+)$/.exec(new URL(req.url).pathname);
   if (blobM) { e.respondWith(dateiAusSpeicher(blobM[1]).then(rec => rec ? new Response(rec.blob, { headers: { 'Content-Type': rec.typ || 'application/octet-stream', 'Cache-Control': 'no-store' } }) : fetch(req))); return; }
+  // Android: „Teilen → BauPilot“ aus der Galerie. Bilder zwischenlagern, dann die App öffnen.
+  if (req.method === 'POST' && new URL(req.url).origin === location.origin && /\/teilen$/.test(new URL(req.url).pathname)) {
+    e.respondWith((async () => {
+      try {
+        const fd = await req.formData(), files = fd.getAll('bilder').filter(f => f && typeof f !== 'string' && f.size);
+        const c = await caches.open('bp-geteilt');
+        for (const k of await c.keys()) await c.delete(k);
+        let i = 0;
+        for (const f of files) await c.put(new Request('./_geteilt/' + (i++)), new Response(f, { headers: { 'Content-Type': f.type || 'image/jpeg', 'X-Name': encodeURIComponent(f.name || 'Bild.jpg') } }));
+      } catch (err) {}
+      return Response.redirect(new URL('bau.html?geteilt=1', self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin || new URL(req.url).pathname.startsWith('/api/') || new URL(req.url).pathname.startsWith('/_blob/')) return;
   // Seiten und Dateien: erst Netz (ohne veralteten Browser-Cache), bei Ausfall der Cache.
   if (req.mode === 'navigate') {

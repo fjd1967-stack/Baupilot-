@@ -2886,7 +2886,8 @@ function renderBilder(){
     <div class="sec"><button class="btn" data-dkkat="" type="button">← Dokumente</button></div>
     <div class="sec"><h2>Baustellenbilder${bs?' <small>– '+esc(bs)+'</small>':''}</h2>
       <p class="hint" style="margin:0 0 8px">Die Fotos werden bei dieser Baustelle abgelegt. Mit „✏ Zeichnen“ kannst du Pfeile, Striche, Rahmen, Kreise und Text ins Bild setzen. Danach das Bild teilen (WhatsApp, E-Mail …), herunterladen oder direkt als Aufgabe verschicken.</p>
-      <div class="prow" style="align-items:center">${ro ? '<span class="hint">Nur Lesezugriff.</span>' : '<label class="btn primary" for="bbcam" style="cursor:pointer">📷 Foto aufnehmen</label><label class="btn" for="bbgal" style="cursor:pointer">🖼 Aus Galerie / Dateien (mehrere)</label>'}<span class="hint" id="bbHint" style="margin:0"></span></div></div>
+      <details style="margin:0 0 8px"><summary class="hint" style="cursor:pointer">Bilder direkt aus der Fotos-App / Galerie schicken</summary><p class="hint" style="margin:6px 0 0"><b>iPhone / iPad:</b> In der Fotos-App Bilder auswählen → Teilen → <b>„Kopieren“</b>. Dann hier <b>„📋 Kopierte Bilder einfügen“</b> antippen. Auf dem iPad können Bilder auch aus der Fotos-App hierher gezogen werden.<br><b>Android (Samsung usw.):</b> In der Galerie Bilder auswählen → Teilen → <b>BauPilot</b>. Dafür muss BauPilot als App installiert sein (Chrome/Samsung Internet → „App installieren“).<br><b>Computer:</b> Bilder hierher ziehen oder kopierte Bilder mit Strg+V einfügen.</p></details>
+      <div class="prow" style="align-items:center">${ro ? '<span class="hint">Nur Lesezugriff.</span>' : '<label class="btn primary" for="bbcam" style="cursor:pointer">📷 Foto aufnehmen</label><label class="btn" for="bbgal" style="cursor:pointer">🖼 Aus Galerie / Dateien (mehrere)</label><button class="btn" type="button" id="bbPaste">📋 Kopierte Bilder einfügen</button>'}<span class="hint" id="bbHint" style="margin:0"></span></div></div>
     <div class="sec"><h2>Bilder <small>(${list.length})</small></h2>
       ${list.length ? `<div class="bbgrid">${list.map(d=>{ const f = (d.dateien||[])[0]; return `<div class="bbcard" data-bbid="${esc(d.id)}">
         ${f ? `<img src="${esc(dkSrc(f))}" alt="${esc(d.titel||'Baustellenbild')}" data-bbmal="${esc(d.id)}" loading="lazy">` : '<p class="hint">Bild fehlt</p>'}
@@ -2899,7 +2900,11 @@ const bbName = d => String(d.titel||'Baustellenbild').replace(/[\\/:*?"<>|]+/g,'
 async function bbBlob(src){ const r = await fetch(src); if(!r.ok) throw new Error('Bild nicht ladbar'); return r.blob(); }
 document.addEventListener('change', async ev=>{
   const el = ev.target; if(el.id!=='bbcam' && el.id!=='bbgal') return;
-  const files = [...el.files]; el.value = ''; if(!files.length || !canWrite) return;
+  const files = [...el.files]; el.value = ''; await bbAblegen(files);
+});
+async function bbAblegen(files){
+  files = (files||[]).filter(f=>f && (/^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name||''))); if(!files.length || !canWrite) return;
+  if(!activeId){ toast('Bitte zuerst oben eine Baustelle wählen', 5000); return; }
   const h = () => $('#bbHint'); let ok = 0, err = '';
   for(const f of files){
     if(h()) h().textContent = `Lade Bild ${ok+1} von ${files.length} …`;
@@ -2909,7 +2914,8 @@ document.addEventListener('change', async ev=>{
   }
   if(tab==='doku' && dkKat===BB_KAT && !dkCur) renderBilder();
   if(h()) h().textContent = err ? `${ok} von ${files.length} geladen. Fehler: ${err}` : (ok ? `✓ ${ok} Bild${ok>1?'er':''} gespeichert` : '');
-});
+  if(ok) toast(`✓ ${ok} Bild${ok>1?'er':''} bei der Baustelle abgelegt`);
+}
 const bbTimer = {};
 document.addEventListener('input', ev=>{
   const el = ev.target; const id = el.dataset && (el.dataset.bbtitel || el.dataset.bbdatum); if(!id || !canWrite) return;
@@ -2958,6 +2964,55 @@ document.addEventListener('click', async ev=>{
     }catch(e){ console.error(e); toast('Bild konnte nicht übernommen werden: '+(e?.message||'Fehler'), 5000); }
   }
 });
+/* Bilder aus der Zwischenablage (iPhone: Fotos → Teilen → Kopieren), per Ziehen (iPad/Computer) und per Teilen (Android) */
+const bbAktiv = () => tab==='doku' && dkKat===BB_KAT && !dkCur;
+document.addEventListener('click', async ev=>{
+  if(!ev.target.closest || !ev.target.closest('#bbPaste') || !canWrite) return;
+  const tipp = 'In der Fotos-App bzw. Galerie Bilder auswählen → Teilen → „Kopieren“, dann hier „Einfügen“ antippen.';
+  if(!navigator.clipboard || !navigator.clipboard.read){ toast('Bitte mit Strg+V einfügen. ' + tipp, 7000); return; }
+  try{
+    const items = await navigator.clipboard.read(), files = [];
+    for(const it of items){ const ty = it.types.find(x=>/^image\//.test(x)); if(ty){ const b = await it.getType(ty); files.push(new File([b], 'Foto_'+(files.length+1)+'.'+(ty.split('/')[1]||'jpg').replace('jpeg','jpg'), {type:ty})); } }
+    if(!files.length){ toast('Keine Bilder kopiert. ' + tipp, 7000); return; }
+    await bbAblegen(files);
+  }catch(e){ console.error(e); if(e && e.name==='NotAllowedError') toast('Einfügen nicht erlaubt – beim Antippen bitte „Einfügen“ bestätigen.', 6000); else toast('Einfügen nicht möglich. ' + tipp, 7000); }
+});
+document.addEventListener('paste', ev=>{
+  if(!bbAktiv() || !canWrite) return; const el = ev.target; if(el && (el.tagName==='INPUT' || el.tagName==='TEXTAREA')) return;
+  const files = [...((ev.clipboardData && ev.clipboardData.files) || [])].filter(f=>/^image\//.test(f.type)); if(!files.length) return;
+  ev.preventDefault(); bbAblegen(files);
+});
+document.addEventListener('dragover', ev=>{ if(bbAktiv() && canWrite && ev.dataTransfer && [...ev.dataTransfer.types].includes('Files')){ ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
+document.addEventListener('drop', ev=>{
+  if(!bbAktiv() || !canWrite || !ev.dataTransfer) return; const files = [...ev.dataTransfer.files]; if(!files.length) return;
+  ev.preventDefault(); bbAblegen(files);
+});
+let bbEmpf = null;
+async function bbGeteilt(){
+  if(!/[?&]geteilt=1/.test(location.search) || !('caches' in window)) return;
+  try{ history.replaceState(null, '', location.pathname); }catch(_){}
+  for(let i=0;i<80 && !(projects && projects.size);i++) await sleep(250);
+  const c = await caches.open('bp-geteilt'), keys = await c.keys(), files = [];
+  for(const k of keys){ const r = await c.match(k); if(!r) continue; const b = await r.blob(); files.push(new File([b], decodeURIComponent(r.headers.get('X-Name')||'Bild.jpg'), {type:b.type||'image/jpeg'})); }
+  if(!files.length){ toast('Es sind keine Bilder angekommen', 5000); return; }
+  bbEmpf = {files, leeren: async ()=>{ for(const k of keys) await c.delete(k); }};
+  const urls = files.map(f=>URL.createObjectURL(f));
+  openPanel(`<h2>${files.length} Bild${files.length>1?'er':''} empfangen</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${urls.slice(0,12).map(u=>`<img src="${u}" alt="" style="height:70px;width:70px;object-fit:cover;border-radius:6px;border:1px solid #ccc">`).join('')}${files.length>12?`<span class="hint">+${files.length-12}</span>`:''}</div>
+    <label for="bbZiel">Ablegen bei Baustelle</label><select id="bbZiel">${projOpts(activeId)}</select>
+    <div class="prow" style="margin-top:12px"><button class="btn primary" type="button" id="bbAnnehmen">Bei dieser Baustelle ablegen</button><button class="btn" type="button" id="bbVerwerfen">Verwerfen</button></div>`);
+}
+document.addEventListener('click', async ev=>{
+  const t = ev.target.closest && ev.target.closest('#bbAnnehmen,#bbVerwerfen'); if(!t || !bbEmpf) return;
+  const e = bbEmpf;
+  if(t.id==='bbVerwerfen'){ bbEmpf = null; closePanel(); await e.leeren(); toast('Verworfen'); return; }
+  const ziel = $('#bbZiel').value; if(!ziel){ toast('Bitte eine Baustelle wählen'); return; }
+  bbEmpf = null; closePanel();
+  if(ziel!==activeId) await selectProject(ziel);
+  tab = 'doku'; dkKat = BB_KAT; dkCur = null; render(); window.scrollTo(0,0);
+  await bbAblegen(e.files); await e.leeren();
+});
+setTimeout(()=>{ bbGeteilt().catch(e=>console.error(e)); }, 600);
 /* Zeichnen auch bei Aufgaben-Bildern */
 document.addEventListener('click', async ev=>{
   const t = ev.target.closest('[data-tmal],[data-tqmal]'); if(!t || !canWrite) return; ev.preventDefault(); ev.stopPropagation();
