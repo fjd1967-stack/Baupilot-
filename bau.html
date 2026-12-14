@@ -3269,6 +3269,7 @@ async function amRahmen(doc, t){
     try{ const im = await imgDataUrl(s64); const sc = Math.min((x1-x0)*.62/im.w, 11/im.h); doc.addImage(im.data, 'PNG', x1-im.w*sc-1, vfY(82)-im.h*sc, im.w*sc, im.h*sc); }catch(e){} }
 }
 const AM_Y0 = 73, AM_Y1 = 261; // Schreibbereich zwischen Kopf und Fuß
+const amEinh = u => u==='m' ? 'lfm' : u;
 function amZeile(r, k){
   const T = amType(r.typ), c = amCalc(r); if(!c.used) return null;
   const n = (r.anz===undefined||String(r.anz).trim()==='') ? 1 : tlnH(r.anz), v = (k2) => tlnH(r[k2]);
@@ -3278,7 +3279,7 @@ function amZeile(r, k){
   else if(T.k==='masse') f = vd2(n)+' Stk x '+vd2(v('a'))+' m³ x '+vd2(v('b'))+' t/m³';
   else if(AM_PROD.includes(T.k)){ const vals = T.k==='quad' ? [v('a'),v('a')] : T.k==='wuer' ? [v('a'),v('a'),v('a')] : T.use.split('').map(v); f = [vd2(n)+' Stk'].concat(vals.map(x=>vd2(x)+' m')).join(' x '); }
   else f = vd2(n)+' Stk x ('+T.fm+' mit '+T.use.split('').map(x=>amLab(T.k)[x]+' '+vd2(v(x))+' m').join('; ')+')';
-  return {txt:(r.neg?'abzgl. ':'')+'M'+k+' = '+f, wert:(r.neg?'-':'')+vd2(Math.abs(c.v))+' '+c.u, v:c.v, u:c.u};
+  return {txt:(r.neg?'abzgl. ':'')+'M'+k+' = '+f, wert:(r.neg?'-':'')+vd2(Math.abs(c.v))+' '+amEinh(c.u), v:c.v, u:c.u};
 }
 async function drawAm(doc, id){
   valBold(doc); const d = dk.get(id); if(!d || !d.tln) return; const t = d.tln;
@@ -3295,7 +3296,7 @@ async function drawAm(doc, id){
   const gruppen = []; rows.forEach(r=>{ if(String(r.pos||'').trim() || !gruppen.length || (String(r.text||'').trim() && !amCalc(r).used)) gruppen.push({pos:String(r.pos||'').trim(), rows:[r]}); else gruppen[gruppen.length-1].rows.push(r); });
   let mNr = 0; const summen = new Map();
   for(const g of gruppen){
-    let ersteZeile = true, gSum = new Map(), gAnz = 0;
+    let ersteZeile = true, gSum = new Map(), gAnz = 0; g.kurz = String((g.rows[0].text||'')).split(/\r?\n/)[0].trim();
     for(const r of g.rows){
       const zeilen = String(r.text||'').split(/\r?\n/), kopf = zeilen.shift() || '', rest = zeilen.join('\n').trim();
       if(ersteZeile && (g.pos || kopf.trim())){
@@ -3312,11 +3313,11 @@ async function drawAm(doc, id){
         const zl = doc.splitTextToSize(z.txt, 118); doc.text(zl, L+12, y+1.5); doc.text('=', 148, y+1.5); doc.text(z.wert, R, y+1.5, {align:'right'});
         y += zl.length*4.3 + 3.2; gSum.set(z.u, (gSum.get(z.u)||0) + z.v); summen.set(z.u, (summen.get(z.u)||0) + z.v); }
     }
-    if(gAnz > 1){ for(const [u,v] of gSum){ await platz(9); doc.setLineWidth(.25); doc.line(L+8, y-1.5, R, y-1.5); doc.setFont('helvetica','bold'); doc.setFontSize(9.5);
-      doc.text(doc.splitTextToSize('Gesamt Pos. '+(g.pos||''), 118)[0], L+12, y+2.5); doc.text('=', 148, y+2.5); doc.text(vd2(v)+' '+u, R, y+2.5, {align:'right'}); doc.line(L+8, y+4.3, R, y+4.3); y += 9; } }
+    if(gAnz >= 1){ for(const [u,v] of gSum){ await platz(9); doc.setLineWidth(.3); doc.line(L+8, y-1.5, R, y-1.5); doc.setFont('helvetica','label'); doc.setFontSize(9.5);
+      { const gl = doc.splitTextToSize(('Gesamt Pos. '+(g.pos||'')+' '+(g.kurz||'')).trim(), 106); doc.text(gl[0]+(gl.length>1?' …':''), L+12, y+2.5); } doc.text('=', 148, y+2.5); doc.text(vd2(v)+' '+amEinh(u), R, y+2.5, {align:'right'}); y += 9; } }
     y += 3;
   }
-  if(gruppen.length > 1 && summen.size){ for(const [u,v] of summen){ await platz(9); doc.setLineWidth(.4); doc.line(L+8, y-1.5, R, y-1.5); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text('Summe Aufmaß-Blatt', L+12, y+2.5); doc.text('=', 148, y+2.5); doc.text(vd2(v)+' '+u, R, y+2.5, {align:'right'}); y += 8; } }
+  // wie im Original: keine Summe über das ganze Blatt
   // Fotos wie im Original auf dem Blatt, sonst auf Folgeseiten mit demselben Vordruck
   const pics = (d.dateien||[]).filter(x=>x.typ!=='pdf' && dkSrc(x));
   if(pics.length){ y += 3; const cw = (W-6)/2, chMax = 62; let spalte = 0, zeileH = 0;
