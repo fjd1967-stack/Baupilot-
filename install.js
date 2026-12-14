@@ -2,7 +2,7 @@
  * App-Installationsknopf (iPhone + Android), ohne Abhängigkeiten.
  * Einbinden:  <script src="install.js" defer></script>
  * Knopf:      <button data-install>App installieren</button>   (beliebig viele)
- * Optionen:   <script src="install.js" data-app-name="BauPilot" data-color="#c2410c" defer></script>
+ * Optionen:   <script src="install.js" data-app-name="STEMMWERK" data-color="#c2410c" defer></script>
  *
  * Verhalten:
  *  - Android/Chrome/Edge: echter Installationsdialog per Knopfdruck.

@@ -5,7 +5,7 @@ export const cfg = {
   baseUrl: (e.BASE_URL || 'http://localhost:3000').replace(/\/$/, ''),
   dbFile: e.DB_FILE || './data/app.db',
   secret: e.APP_SECRET || 'nur-fuer-tests-aendern',
-  appName: e.APP_NAME || 'BauPilot',
+  appName: e.APP_NAME || 'STEMMWERK',
   priceFirstCent: +e.PRICE_FIRST_CENT || 3990,
   priceExtraCent: +e.PRICE_EXTRA_CENT || 990,
   // KI-Assistent als Zusatz pro Nutzer und Monat (netto). Preis vor dem Start festlegen: PRICE_KI_CENT

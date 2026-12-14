@@ -10,7 +10,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><a class="logo" href="./"><i></i><span data-name>BauPilot</span></a></header>
+  <header class="top"><a class="logo" href="./"><i></i><span data-name>STEMMWERK</span></a></header>
   <main class="profil">
     <h1>Anmelden</h1>
     <p class="lead">Gib deine E-Mail-Adresse ein. Du bekommst einen Link, mit dem du dich anmeldest. Ein Passwort brauchst du nicht. Mitarbeiter ohne E-Mail öffnen den Einladungslink vom Chef.</p>
@@ -25,7 +25,7 @@
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)};
-  document.querySelectorAll('[data-name]').forEach(function(e){e.textContent=(window.SITE||{}).name||'BauPilot'});
+  document.querySelectorAll('[data-name]').forEach(function(e){e.textContent=(window.SITE||{}).name||'STEMMWERK'});
   $('lf').addEventListener('submit',function(ev){
     ev.preventDefault();var m=$('mail').value.trim().toLowerCase();$('ok').textContent='';
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)){$('e-mail').textContent='Bitte gib eine gültige E-Mail-Adresse ein.';return}

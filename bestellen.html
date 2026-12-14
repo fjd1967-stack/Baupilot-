@@ -10,7 +10,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><a class="logo" href="./"><i></i><span data-name>BauPilot</span></a></header>
+  <header class="top"><a class="logo" href="./"><i></i><span data-name>STEMMWERK</span></a></header>
   <main class="profil">
     <h1>Dein Auftrag</h1>
     <p class="lead">Du zahlst monatlich per SEPA-Lastschrift und kannst jeden Monat kündigen. Die Rechnung kommt automatisch per E-Mail.</p>
@@ -41,7 +41,7 @@
   var S=window.SITE||{},$=function(i){return document.getElementById(i)};
   var P1=S.priceFirst||39.9,P2=S.priceExtra||9.9,PK=S.priceKi||14.9;
   var eur=function(x){return x.toFixed(2).replace('.',',')+' €'};
-  document.querySelectorAll('[data-name]').forEach(function(e){e.textContent=S.name||'BauPilot'});
+  document.querySelectorAll('[data-name]').forEach(function(e){e.textContent=S.name||'STEMMWERK'});
   var p=new URLSearchParams(location.search);
   if(p.get('nutzer'))$('nutzer').value=Math.min(200,Math.max(1,parseInt(p.get('nutzer'),10)||5));
   if(p.get('abgebrochen'))$('abbruch').hidden=false;

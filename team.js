@@ -11,7 +11,7 @@
   function text(u){
     var firma='';try{firma=(JSON.parse(localStorage.getItem('firma-v1'))||{}).name||''}catch(e){}
     var absender='';try{absender=(JSON.parse(localStorage.getItem('profil-v1'))||{}).vorname||''}catch(e){}
-    var n=(window.SITE&&SITE.name)||'BauPilot';
+    var n=(window.SITE&&SITE.name)||'STEMMWERK';
     return 'Hallo '+u.name.split(' ')[0]+', '+(absender?absender+' ':'')+(firma?'('+firma+') ':'')+'hat dich zu '+n+' eingeladen. Installiere die App hier auf deinem Handy: '+link();
   }
   function whatsapp(u){var d=u.kontakt.replace(/[^\d+]/g,'');if(d[0]==='0')d='49'+d.slice(1);d=d.replace('+','');return 'https://wa.me/'+d+'?text='+encodeURIComponent(text(u))}

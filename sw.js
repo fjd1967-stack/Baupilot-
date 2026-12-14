@@ -1,5 +1,5 @@
 // Minimaler Service Worker: macht die App installierbar und startet auch bei schlechtem Netz.
-const CACHE = 'app-shell-v21';
+const CACHE = 'app-shell-v22';
 const SHELL = ['./', './index.html', './danke.html', './app.html', './style.css', './site.config.js', './install.js', './demo.js', './profil.js', './profil.css', './firma.js', './blaetter.js', './app.js', './team.js', './konto.js', './sprachen.js', './woerter.js', './i18n.js', './login.html', './install.html', './start.html', './bau.html', './claude-shim.js', './bau-ext.js', './wetter.js', './bau.webmanifest', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   const blobM = req.method === 'GET' && new URL(req.url).origin === location.origin && /\/_blob\/([\w-]+)$/.exec(new URL(req.url).pathname);
   if (blobM) { e.respondWith(dateiAusSpeicher(blobM[1]).then(rec => rec ? new Response(rec.blob, { headers: { 'Content-Type': rec.typ || 'application/octet-stream', 'Cache-Control': 'no-store' } }) : fetch(req))); return; }
-  // Android: „Teilen → BauPilot“ aus der Galerie. Bilder zwischenlagern, dann die App öffnen.
+  // Android: „Teilen → STEMMWERK“ aus der Galerie. Bilder zwischenlagern, dann die App öffnen.
   if (req.method === 'POST' && new URL(req.url).origin === location.origin && /\/teilen$/.test(new URL(req.url).pathname)) {
     e.respondWith((async () => {
       try {

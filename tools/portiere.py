@@ -39,7 +39,7 @@ ers("'AWR ABBRUCH GMBH  •  Am Guten Mann 1  •  56218 Mülheim-Kärlich'", '_
 ers("'AWR ABBRUCH GMBH  •  Rudolf-Diesel-Str. 25  •  56220 Urmitz'", '__FUSS1', 'fuss1b')
 ers("'Tel. +49 26 30 / 96 26-0  •  Fax +49 26 30 / 96 26-26  •  info@awr-abbruch.de'", '__FUSS2', 'fuss2', soll=2)
 ers("firma:'AWR Abbruch GmbH'", 'firma:__F.name', 'firma', soll=1)
-ers("BauPilot – Bautagebuch und Baustellen-App von AWR", "BauPilot – Baustellen-App von ' + __F.name + '", 'share')
+ers("STEMMWERK – Bautagebuch und Baustellen-App von AWR", "STEMMWERK – Baustellen-App von ' + __F.name + '", 'share')
 ers("if(!loadedEntries || !loadedProjects || !canWrite || !activeId) return;\n  const t = todayKey();", "if(!loadedEntries || !loadedProjects || !canWrite || !activeId || !(__ME.rolle==='chef'||__ME.funktionen.indexOf('bautagebuch')>=0)) return;\n  const t = todayKey();", 'ensure', soll=1)
 # Belegesammlung: AWR-Vorlage und AWR-Konten nur für freigeschaltete Firma, sonst allgemeine Fassung
 tpl = re.search(r"const BELEG_TPL_B64 = '([^']*)';", s)
@@ -66,7 +66,7 @@ ers('<main class="wrap" id="main"></main>', gate + '<main class="wrap" id="main"
 # (GitHub Pages) im Probelauf ohne Server, wo der Service Worker die Dateien aus dem Gerätespeicher liefert
 ers('/_blob/', '_blob/', 'blobpfad', soll=1)
 # Installierbar (Home-Bildschirm / Dock) mit eigener Startadresse bau.html
-ers('<head>', '<head><link rel="manifest" href="bau.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#ff5a14"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BauPilot">', 'kopf', soll=1)
+ers('<head>', '<head><link rel="manifest" href="bau.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#ff5a14"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="STEMMWERK">', 'kopf', soll=1)
 if LOKAL:  # Bibliotheken vom eigenen Server statt von CDNs (nach tools/vendor.sh)
     for a, b in [('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', '/lib/pdfjs/'), ('https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.5/tesseract.min.js', '/lib/tesseract/tesseract.min.js'),
                  ('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', '/lib/qrcode.min.js'), ('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', '/lib/pdf-lib.min.js'),

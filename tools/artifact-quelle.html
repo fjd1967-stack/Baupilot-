@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>BauPilot</title>
+<title>STEMMWERK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -212,7 +212,7 @@ input::placeholder,textarea::placeholder{font-weight:400}
 </style>
 
 <div class="top"><div class="top-in">
-  <div class="brand">BauPilot <span class="saveind" id="saveInd" role="status"></span></div>
+  <div class="brand" translate="no">STEMMWERK <span class="saveind" id="saveInd" role="status"></span></div>
   <button class="projbtn" id="projBtn" aria-haspopup="dialog"><span>Baustelle wählen</span><small></small></button>
 </div></div>
 <nav class="wrap rubnav">
@@ -1758,7 +1758,7 @@ function renderSettings0(){
       <p class="hint" style="margin:14px 0 6px"><b>Wiederherstellen:</b> Eine frühere Sicherung (ZIP) wieder einlesen. Es wird nichts gelöscht – vorhandene Daten bleiben, fehlende oder geänderte Einträge aus der Sicherung werden zurückgeschrieben (gleiche Einträge werden mit dem Stand der Sicherung überschrieben).</p>
       <label class="btn" for="restoreFile" style="cursor:pointer">📤 Sicherung wiederherstellen (ZIP wählen)</label><input type="file" id="restoreFile" accept=".zip,application/zip" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0"> <span class="hint" id="restoreMsg" style="margin:0"></span><div id="autoList"></div>
       <div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)"><b>Zusätzlich extern sichern (Google Drive)</b>
-        <p class="hint" style="margin:4px 0 6px">Damit die Daten auch außerhalb von BauPilot liegen: einmal pro Woche legt die App eine Sicherungsdatei in dein Google Drive (nur wenn der Chef die App öffnet). Beim ersten Mal fragt claude.ai um Erlaubnis.</p>
+        <p class="hint" style="margin:4px 0 6px">Damit die Daten auch außerhalb von STEMMWERK liegen: einmal pro Woche legt die App eine Sicherungsdatei in dein Google Drive (nur wenn der Chef die App öffnet). Beim ersten Mal fragt claude.ai um Erlaubnis.</p>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="offDrive" ${offsite.drive?'checked':''} ${isAdmin?'':'disabled'}> Wöchentlich automatisch in Google Drive sichern</label>
         <div class="prow"><button class="btn small" id="offNow" type="button" ${isAdmin?'':'disabled'}>Jetzt in Google Drive sichern</button> <span class="hint" id="offMsg" style="margin:0"></span></div>
         <details style="margin-top:8px"><summary>Weitere Möglichkeiten (Dropbox, deutsche Anbieter)</summary>
@@ -1776,7 +1776,7 @@ function renderSettings0(){
       <details style="margin-top:6px"><summary><b>So kommt die App auf den Handy-Startbildschirm</b></summary>
         <p style="margin:8px 0 4px"><b>iPhone (Safari):</b> Link öffnen → unten auf das Teilen-Symbol (Quadrat mit Pfeil) → „Zum Home-Bildschirm“ → „Hinzufügen“.</p>
         <p style="margin:4px 0"><b>Android (Chrome):</b> Link öffnen → oben rechts ⋮ → „Zum Startbildschirm hinzufügen“ bzw. „App installieren“.</p></details>
-      <p class="hint" style="margin:8px 0 0"><b>Wichtig:</b> Wer den Link öffnet, muss vorher einmal freigegeben sein (in claude.ai beim BauPilot oben auf „Teilen“ → Person per E-Mail einladen, Rolle „Mitwirkender“, damit sie auch speichern darf). Danach genügt der Link.</p></div>
+      <p class="hint" style="margin:8px 0 0"><b>Wichtig:</b> Wer den Link öffnet, muss vorher einmal freigegeben sein (in claude.ai beim STEMMWERK oben auf „Teilen“ → Person per E-Mail einladen, Rolle „Mitwirkender“, damit sie auch speichern darf). Danach genügt der Link.</p></div>
     <div class="sec"><h2>Auftragnehmer (fest)</h2><div class="locked">${esc(FIRMA_LINE)}</div></div></div>`;
 }
 
@@ -1789,14 +1789,14 @@ async function restoreAll(file){
   try{
     msg('Sicherung wird gelesen …');
     const zip = await JSZip.loadAsync(file);
-    const jf = zip.file('daten.json'); if(!jf) return msg('Das ist keine BauPilot-Sicherung (daten.json fehlt).');
+    const jf = zip.file('daten.json'); if(!jf) return msg('Das ist keine STEMMWERK-Sicherung (daten.json fehlt).');
     const all = JSON.parse(await jf.async('string'));
     await restoreData(all, zip, msg);
   }catch(err){ console.error(err); msg('Wiederherstellen fehlgeschlagen: '+(err?.message||err?.code||'Fehler')); }
 }
 async function restoreData(all, zip, msg){
   try{
-    if(!all.meta || all.meta.app!=='BauPilot') return msg('Das ist keine BauPilot-Sicherung.');
+    if(!all.meta || !['BauPilot','STEMMWERK'].includes(all.meta.app)) return msg('Das ist keine STEMMWERK-Sicherung.');
     const jobs = [];
     const top = (col, arr) => (arr||[]).forEach(x=>jobs.push({path:col+'/'+x.id, data:x.data}));
     (all.projekte||[]).forEach(p=>{ jobs.push({path:'projekte/'+p.id, data:p.data});
@@ -1837,7 +1837,7 @@ let offsite = {drive:false, last:''};
 async function offsiteInit(){ try{ const r = await db.doc('config/offsite').get(); if(r.exists) offsite = Object.assign({drive:false,last:''}, r.data()); }catch(e){} }
 async function offsiteDrive(jsonStr, day){
   const mcp = await claude.use('mcp'); if(!mcp){ const e = new Error('Google-Drive-Zugriff ist in dieser Ansicht nicht verfügbar'); e.code = 'no_mcp'; throw e; }
-  await Promise.race([mcp.callTool('Google Drive','create_file',{title:`BauPilot_Sicherung_${day}.json`, textContent:jsonStr, contentMimeType:'application/json', disableConversionToGoogleType:true},{cache:false}), new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout',message:'Google Drive antwortet nicht (120 s)'}),120000))]);
+  await Promise.race([mcp.callTool('Google Drive','create_file',{title:`STEMMWERK_Sicherung_${day}.json`, textContent:jsonStr, contentMimeType:'application/json', disableConversionToGoogleType:true},{cache:false}), new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout',message:'Google Drive antwortet nicht (120 s)'}),120000))]);
   offsite.last = new Date().toISOString(); try{ await db.doc('config/offsite').set(offsite); }catch(e){}
 }
 let archProjects = new Map(), lastZipName = '', isAdmin = true;
@@ -1849,7 +1849,7 @@ async function collectData(){
   for(const p of await grab('projekte')){ const pr = {id:p.id, data:p.data}; n++; for(const c of SAVE_COLS){ pr[c] = await grab(`projekte/${p.id}/${c}`); n += pr[c].length; } all.projekte.push(pr); }
   for(const c of ['bltodo','todos','bestellungen','infos','belege','papierkorb','archiv']){ all[c] = await grab(c); n += all[c].length; }
   const cfg = await db.doc('config/belege').get(); all.config = cfg.exists ? cfg.data() : {};
-  all.meta = {app:'BauPilot', art:'automatisch', exportiert:new Date().toISOString(), eintraege:n};
+  all.meta = {app:'STEMMWERK', art:'automatisch', exportiert:new Date().toISOString(), eintraege:n};
   return all;
 }
 async function autoBackup(){
@@ -2019,12 +2019,12 @@ async function exportAll(only){
     const fp = a => only ? a.filter(x=>x.data && x.data.projId===only) : a; all.bltodo = fp(await grab('bltodo')); all.todos = fp(await grab('todos')); all.bestellungen = fp(await grab('bestellungen')); all.infos = fp(await grab('infos')); all.belege = only ? [] : await grab('belege'); all.papierkorb = only ? [] : await grab('papierkorb'); all.archiv = only ? [] : await grab('archiv');
     await walk(all.belege, 'beleg');
     const cfg = await db.doc('config/belege').get(); all.config = (!only && cfg.exists) ? cfg.data() : {};
-    all.meta = {app:'BauPilot', projekt: only||'', exportiert:new Date().toISOString(), bilder:nPh, bilderNichtGeladen:nFail};
+    all.meta = {app:'STEMMWERK', projekt: only||'', exportiert:new Date().toISOString(), bilder:nPh, bilderNichtGeladen:nFail};
     zip.file('daten.json', JSON.stringify(all, null, 1));
-    zip.file('LIESMICH.txt', 'BauPilot – Datensicherung vom '+new Date().toLocaleString('de-DE')+'\n\ndaten.json enthält alle Datensätze (Baustellen, Bautagebuch, Wetter, Protokolle, Aufgaben, Belege, Einstellungen).\nFotos liegen in den Ordnern fotos/ und bilder/; Aufgaben-Bilder sind direkt in daten.json eingebettet.\n');
+    zip.file('LIESMICH.txt', 'STEMMWERK – Datensicherung vom '+new Date().toLocaleString('de-DE')+'\n\ndaten.json enthält alle Datensätze (Baustellen, Bautagebuch, Wetter, Protokolle, Aufgaben, Belege, Einstellungen).\nFotos liegen in den Ordnern fotos/ und bilder/; Aufgaben-Bilder sind direkt in daten.json eingebettet.\n');
     msg('ZIP wird erstellt …');
     const blob = await zip.generateAsync({type:'blob', compression:'DEFLATE'});
-    lastZipName = only ? `BauPilot_Baustelle_${String((projects.get(only)||archProjects.get(only)||{}).baustelle||only).replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g,'_')}_${todayKey()}.zip` : `BauPilot_Sicherung_${todayKey()}.zip`;
+    lastZipName = only ? `STEMMWERK_Baustelle_${String((projects.get(only)||archProjects.get(only)||{}).baustelle||only).replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g,'_')}_${todayKey()}.zip` : `STEMMWERK_Sicherung_${todayKey()}.zip`;
     await downloads.save({filename:lastZipName, data: blob});
     if(!only){ try{ lastBackup = new Date().toISOString(); await db.doc('config/backup').set({letzte:lastBackup}); }catch(e){ console.error(e); } }
     msg(`✓ Gespeichert (${(blob.size/1048576).toFixed(1)} MB, ${nPh} Fotos${nFail?`, ${nFail} nicht ladbar`:''})`);
@@ -2139,7 +2139,7 @@ document.addEventListener('click', async ev=>{
   if(t.id==='arOpen'){ return arShow(); }
   if(t.dataset.pkrest){ return pkRestore(t.dataset.pkrest); }
   if(t.dataset.pkdel){ if(needAdmin()) return; if(!confirm('Diesen Eintrag endgültig aus dem Papierkorb entfernen?')) return; try{ await db.doc('papierkorb/'+t.dataset.pkdel).delete(); }catch(e){ toast('Fehlgeschlagen'); } return pkShow(); }
-  if(t.id==='appShare'){ const data = {title:'BauPilot', text:'BauPilot – Bautagebuch und Baustellen-App von AWR', url:APP_URL}; try{ if(navigator.share){ await navigator.share(data); return; } throw new Error('noshare'); }catch(err){ if(err && err.name==='AbortError') return; try{ await navigator.clipboard.writeText(APP_URL); toast('Link kopiert – jetzt einfügen und verschicken', 4000); }catch(e2){ toast('Teilen geht hier nicht – bitte QR-Code zeigen', 4000); } } return; }
+  if(t.id==='appShare'){ const data = {title:'STEMMWERK', text:'STEMMWERK – Bautagebuch und Baustellen-App von AWR', url:APP_URL}; try{ if(navigator.share){ await navigator.share(data); return; } throw new Error('noshare'); }catch(err){ if(err && err.name==='AbortError') return; try{ await navigator.clipboard.writeText(APP_URL); toast('Link kopiert – jetzt einfügen und verschicken', 4000); }catch(e2){ toast('Teilen geht hier nicht – bitte QR-Code zeigen', 4000); } } return; }
   if(t.id==='appCopy'){ try{ await navigator.clipboard.writeText(APP_URL); toast('Link kopiert', 3000); }catch(e2){ toast('Kopieren geht hier nicht – bitte QR-Code zeigen', 4000); } return; }
   if(t.id==='appQr'){ const box = $('#appQrBox'); if(!box) return; box.innerHTML = ''; if(!window.QRCode){ toast('QR-Modul nicht geladen', 3000); return; } const w = document.createElement('div'); w.style.cssText = 'background:#fff;padding:12px;border-radius:8px;display:inline-block'; box.appendChild(w); new QRCode(w, {text:APP_URL, width:220, height:220, correctLevel:QRCode.CorrectLevel.M}); return; }
   if(t.id==='exportAll'){ exportAll(); return; }
@@ -2881,7 +2881,7 @@ function renderBilder(){
     <div class="sec"><button class="btn" data-dkkat="" type="button">← Dokumente</button></div>
     <div class="sec"><h2>Baustellenbilder${bs?' <small>– '+esc(bs)+'</small>':''}</h2>
       <p class="hint" style="margin:0 0 8px">Die Fotos werden bei dieser Baustelle abgelegt. Mit „✏ Zeichnen“ kannst du Pfeile, Striche, Rahmen, Kreise und Text ins Bild setzen. Danach das Bild teilen (WhatsApp, E-Mail …), herunterladen oder direkt als Aufgabe verschicken.</p>
-      <details style="margin:0 0 8px"><summary class="hint" style="cursor:pointer">Bilder direkt aus der Fotos-App / Galerie schicken</summary><p class="hint" style="margin:6px 0 0"><b>iPhone / iPad:</b> In der Fotos-App Bilder auswählen → Teilen → <b>„Kopieren“</b>. Dann hier <b>„📋 Kopierte Bilder einfügen“</b> antippen. Auf dem iPad können Bilder auch aus der Fotos-App hierher gezogen werden.<br><b>Android (Samsung usw.):</b> In der Galerie Bilder auswählen → Teilen → <b>BauPilot</b>. Dafür muss BauPilot als App installiert sein (Chrome/Samsung Internet → „App installieren“).<br><b>Computer:</b> Bilder hierher ziehen oder kopierte Bilder mit Strg+V einfügen.</p></details>
+      <details style="margin:0 0 8px"><summary class="hint" style="cursor:pointer">Bilder direkt aus der Fotos-App / Galerie schicken</summary><p class="hint" style="margin:6px 0 0"><b>iPhone / iPad:</b> In der Fotos-App Bilder auswählen → Teilen → <b>„Kopieren“</b>. Dann hier <b>„📋 Kopierte Bilder einfügen“</b> antippen. Auf dem iPad können Bilder auch aus der Fotos-App hierher gezogen werden.<br><b>Android (Samsung usw.):</b> In der Galerie Bilder auswählen → Teilen → <b>STEMMWERK</b>. Dafür muss STEMMWERK als App installiert sein (Chrome/Samsung Internet → „App installieren“).<br><b>Computer:</b> Bilder hierher ziehen oder kopierte Bilder mit Strg+V einfügen.</p></details>
       <div class="prow" style="align-items:center">${ro ? '<span class="hint">Nur Lesezugriff.</span>' : '<label class="btn primary" for="bbcam" style="cursor:pointer">📷 Foto aufnehmen</label><label class="btn" for="bbgal" style="cursor:pointer">🖼 Aus Galerie / Dateien (mehrere)</label><button class="btn" type="button" id="bbPaste">📋 Kopierte Bilder einfügen</button>'}<span class="hint" id="bbHint" style="margin:0"></span></div></div>
     <div class="sec"><h2>Bilder <small>(${list.length})</small></h2>
       ${list.length ? `<div class="bbgrid">${list.map(d=>{ const f = (d.dateien||[])[0]; return `<div class="bbcard" data-bbid="${esc(d.id)}">
