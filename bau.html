@@ -228,6 +228,7 @@ input::placeholder,textarea::placeholder{font-weight:400}
     <button class="tab" role="tab" data-rub="order" aria-selected="false">Bestellungen</button>
     <button class="tab" role="tab" data-rub="bl" aria-selected="false">To-do-Liste</button>
     <button class="tab" role="tab" data-rub="doku" aria-selected="false">Dokumente</button>
+    <button class="tab" role="tab" data-rub="bilder" aria-selected="false">📷 Baustellenbilder</button>
     <button class="tab" role="tab" data-rub="schrift" aria-selected="false">Schriftverkehr</button>
     <button class="tab" role="tab" data-rub="anfr" aria-selected="false">Anfragen</button>
     <button class="tab" role="tab" data-rub="belege" aria-selected="false">Belegesammlung</button>
@@ -1526,9 +1527,9 @@ const weekKeys = label => sortedKeys().filter(k=>kwLabel(k)===label);
 /* ---------- Ansichten ---------- */
 function render(){
   renderHeader(); setTimeout(paintChecks,0); if(tab!=='schrift' && window.__sv) window.__sv.leave(); if(tab!=='anfr' && window.__an) window.__an.leave();
-  const rub = tab==='home' ? '' : tab==='todo' ? 'todo' : tab==='order' ? 'order' : tab==='info' ? 'info' : tab==='bl' ? 'bl' : tab==='doku' ? 'doku' : (tab==='tag'||tab==='verlauf') ? 'bt' : tab==='protokoll' ? ptype : tab;
+  const rub = tab==='home' ? '' : tab==='todo' ? 'todo' : tab==='order' ? 'order' : tab==='info' ? 'info' : tab==='bl' ? 'bl' : tab==='doku' ? (dkKat===BB_KAT ? 'bilder' : 'doku') : (tab==='tag'||tab==='verlauf') ? 'bt' : tab==='protokoll' ? ptype : tab;
   document.querySelectorAll('#rubs .tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.rub===rub));
-  const RT = {bt:'Bautagebuch', bespr:'Besprechungsprotokoll', intern:'Protokoll intern', anw:'Arbeitsanweisung', belege:'Belegesammlung', todo:'Aufgaben', order:'Bestellungen', info:'Information', bl:'To-do-Liste', doku:'Dokumente', schrift:'Schriftverkehr', anfr:'Anfragen', baustelle:'Baustelle', ae:'Arbeitseinteilung'};
+  const RT = {bt:'Bautagebuch', bespr:'Besprechungsprotokoll', intern:'Protokoll intern', anw:'Arbeitsanweisung', belege:'Belegesammlung', todo:'Aufgaben', order:'Bestellungen', info:'Information', bl:'To-do-Liste', doku:'Dokumente', bilder:'Baustellenbilder', schrift:'Schriftverkehr', anfr:'Anfragen', baustelle:'Baustelle', ae:'Arbeitseinteilung'};
   $('#rubs').hidden = tab!=='home'; $('#homeBar').hidden = tab==='home';
   $('#homeBtn').textContent = '← Hauptmenü' + (RT[rub] ? '  ·  ' + RT[rub] : '');
   document.querySelectorAll('#subtabs .tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===tab));
@@ -1960,7 +1961,7 @@ function applyPrefs(){
   try{ document.body.style.zoom = PREFS.fs==='1' ? '' : PREFS.fs; }catch(e){}
   document.querySelectorAll('#rubs [data-rub]').forEach(b=>{ const k = b.dataset.rub; b.hidden = (PREFS.rub||[]).includes(k) && k!=='baustelle' && k!=='bt'; });
 }
-const RUB_NAMES = {bespr:'Besprechungsprotokoll', intern:'Protokoll intern', todo:'Aufgaben', info:'Information', ae:'Arbeitseinteilung', order:'Bestellungen', bl:'To-do-Liste', doku:'Dokumente', schrift:'Schriftverkehr', anfr:'Anfragen', belege:'Belegesammlung'};
+const RUB_NAMES = {bespr:'Besprechungsprotokoll', intern:'Protokoll intern', todo:'Aufgaben', info:'Information', ae:'Arbeitseinteilung', order:'Bestellungen', bl:'To-do-Liste', doku:'Dokumente', bilder:'Baustellenbilder', schrift:'Schriftverkehr', anfr:'Anfragen', belege:'Belegesammlung'};
 
 function reqHtml(){
   return `<div class="sec"><h2>Voraussetzungen &amp; Rolle</h2>
@@ -2725,7 +2726,7 @@ let dkEdit = false, dkPdfLib = null;
 let dk = new Map(), dkCur = null, dkKat = '', dkAsk = false, dkUnsub = null, dkPid = null;
 DICT_NAMES.dk_notiz = 'Dokument – Notiz';
 const DK_LV = 'Leistungsverzeichnis', ZE_KAT = 'Zeiterfassung', NA_KAT = 'Nachträge erstellen';
-const dkKats = () => { const b = (Array.isArray(bconf.dokuKat) && bconf.dokuKat.length) ? bconf.dokuKat : DK_DEF; return [DK_LV, ZE_KAT, NA_KAT, ...b.filter(k=>k!==DK_LV&&k!==ZE_KAT&&k!==NA_KAT)]; };
+const dkKats = () => { const b = (Array.isArray(bconf.dokuKat) && bconf.dokuKat.length) ? bconf.dokuKat : DK_DEF; return [DK_LV, ZE_KAT, NA_KAT, BB_KAT, ...b.filter(k=>k!==DK_LV&&k!==ZE_KAT&&k!==NA_KAT&&k!==BB_KAT)]; };
 function dkListen(pid){
   if(dkUnsub){ try{ dkUnsub(); }catch(_){} dkUnsub = null; } dk = new Map(); dkCur = null; dkPid = pid;
   if(!db) return;
@@ -2791,6 +2792,185 @@ async function dkFile(f, d){
   const r = await Promise.race([assets.upload(up, {type: isPdf ? 'application/pdf' : (up.type||'image/jpeg')}), new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout', message:'Speicher antwortet nicht'}),25000))]);
   return {id:r.id, name:f.name, typ: isPdf ? 'pdf' : 'img'};
 }
+/* ---------- Baustellenbilder (je Baustelle) + Zeichnen im Bild ---------- */
+const BB_KAT = 'Baustellenbilder';
+const BB_FARBEN = [['#e53935','Rot'],['#fdd835','Gelb'],['#1e88e5','Blau'],['#43a047','Grün'],['#000000','Schwarz'],['#ffffff','Weiß']];
+const BB_TOOLS = [['pfeil','➜ Pfeil'],['stift','✏ Stift'],['linie','╱ Linie'],['rechteck','▭ Rahmen'],['kreis','◯ Kreis'],['text','T Text']];
+(function(){
+  const st = document.createElement('style');
+  st.textContent = `.bbov{position:fixed;inset:0;z-index:99999;background:#1d1d1d;display:flex;flex-direction:column}
+.bbbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#111;align-items:center}
+.bbbar button{min-height:44px;min-width:44px;padding:0 12px;border-radius:8px;border:2px solid #555;background:#2b2b2b;color:#fff;font:600 16px system-ui,sans-serif}
+.bbbar button[aria-pressed=true]{border-color:#f5a623;background:#4a3a14}
+.bbbar .bbf{width:44px;padding:0}
+.bbbar .bbsep{width:1px;height:34px;background:#444;margin:0 4px}
+.bbbar .bbok{background:#2e7d32;border-color:#2e7d32}
+.bbwrap{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px;min-height:0}
+.bbwrap canvas{max-width:100%;max-height:100%;touch-action:none;background:#fff;cursor:crosshair}
+.bbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.bbcard{border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}
+.bbcard img{width:100%;max-height:260px;object-fit:contain;background:#f2f2f2;border-radius:6px;display:block;cursor:pointer}
+.bbcard .prow{margin:6px 0 0;flex-wrap:wrap}
+.ph .phmal{left:4px;right:auto}`;
+  document.head.appendChild(st);
+  ['bbcam','bbgal'].forEach(id=>{ const i = document.createElement('input'); i.type = 'file'; i.id = id; i.accept = 'image/*'; if(id==='bbcam') i.setAttribute('capture','environment'); else i.multiple = true;
+    i.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none'; i.tabIndex = -1; i.setAttribute('aria-hidden','true'); document.body.appendChild(i); });
+})();
+const bbLade = src => new Promise((res,rej)=>{ const im = new Image(); im.onload = ()=>res(im); im.onerror = ()=>rej(new Error('Bild nicht ladbar')); im.src = src; });
+function bbZeichne(ctx, s){
+  ctx.save(); ctx.strokeStyle = s.f; ctx.fillStyle = s.f; ctx.lineWidth = s.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if(s.t==='stift'){ ctx.beginPath(); s.p.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y)); if(s.p.length===1) ctx.lineTo(s.p[0][0]+.1, s.p[0][1]); ctx.stroke(); }
+  else if(s.t==='linie' || s.t==='pfeil'){
+    const [ax,ay] = s.a, [bx,by] = s.b, an = Math.atan2(by-ay, bx-ax), L = s.w*4;
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(s.t==='pfeil' ? bx-L*.6*Math.cos(an) : bx, s.t==='pfeil' ? by-L*.6*Math.sin(an) : by); ctx.stroke();
+    if(s.t==='pfeil'){ ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(bx-L*Math.cos(an-.42), by-L*Math.sin(an-.42)); ctx.lineTo(bx-L*Math.cos(an+.42), by-L*Math.sin(an+.42)); ctx.closePath(); ctx.fill(); }
+  }
+  else if(s.t==='rechteck') ctx.strokeRect(Math.min(s.a[0],s.b[0]), Math.min(s.a[1],s.b[1]), Math.abs(s.b[0]-s.a[0]), Math.abs(s.b[1]-s.a[1]));
+  else if(s.t==='kreis'){ ctx.beginPath(); ctx.ellipse((s.a[0]+s.b[0])/2, (s.a[1]+s.b[1])/2, Math.abs(s.b[0]-s.a[0])/2||1, Math.abs(s.b[1]-s.a[1])/2||1, 0, 0, Math.PI*2); ctx.stroke(); }
+  else if(s.t==='text'){
+    const fs = s.w*4.5, z = String(s.x).split('\n'); ctx.font = `bold ${fs}px Arial, Helvetica, sans-serif`; ctx.textBaseline = 'top';
+    const bw = Math.max(...z.map(t=>ctx.measureText(t).width)) + fs*.6, bh = z.length*fs*1.2 + fs*.3;
+    ctx.fillStyle = (s.f==='#ffffff' || s.f==='#fdd835') ? 'rgba(0,0,0,.65)' : 'rgba(255,255,255,.88)'; ctx.fillRect(s.a[0], s.a[1], bw, bh);
+    ctx.fillStyle = s.f; z.forEach((t,i)=>ctx.fillText(t, s.a[0]+fs*.3, s.a[1]+fs*.2+i*fs*1.2));
+  }
+  ctx.restore();
+}
+/* Öffnet das Bild im Zeichenfenster. Ergebnis: {blob, mal:{W,H,s}} oder null (abgebrochen). */
+async function bildMalen(src, mal){
+  let im; try{ im = await bbLade(src); }catch(e){ toast('Bild konnte nicht geöffnet werden'); return null; }
+  const sc = Math.min(1, 1600/Math.max(im.naturalWidth, im.naturalHeight)), W = Math.round(im.naturalWidth*sc), H = Math.round(im.naturalHeight*sc), E = Math.max(W,H)/220;
+  const k = mal && mal.W ? W/mal.W : 1;
+  let shapes = (mal && Array.isArray(mal.s) ? mal.s : []).map(s=>{ const c = JSON.parse(JSON.stringify(s)); const m = p=>[p[0]*k, p[1]*k]; if(c.a) c.a = m(c.a); if(c.b) c.b = m(c.b); if(c.p) c.p = c.p.map(m); c.w *= k; return c; });
+  let tool = 'pfeil', farbe = BB_FARBEN[0][0], dicke = 2, akt = null;
+  const ov = document.createElement('div'); ov.className = 'bbov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Bild bearbeiten');
+  ov.innerHTML = `<div class="bbbar">${BB_TOOLS.map(([v,l])=>`<button type="button" data-bbt="${v}">${l}</button>`).join('')}<span class="bbsep"></span>
+    ${BB_FARBEN.map(([c,n])=>`<button type="button" class="bbf" data-bbc="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}<span class="bbsep"></span>
+    ${[[1,'dünn'],[2,'mittel'],[4,'dick']].map(([v,l])=>`<button type="button" data-bbd="${v}">${l}</button>`).join('')}<span class="bbsep"></span>
+    <button type="button" data-bbx="undo">↶ Rückgängig</button><button type="button" data-bbx="clear">Alles löschen</button><span style="flex:1"></span>
+    <button type="button" data-bbx="cancel">✕ Abbrechen</button><button type="button" class="bbok" data-bbx="ok">✓ Fertig</button></div>
+    <div class="bbwrap"><canvas width="${W}" height="${H}"></canvas></div>`;
+  document.body.appendChild(ov); const scrollY = window.scrollY; document.body.style.overflow = 'hidden';
+  const cv = ov.querySelector('canvas'), ctx = cv.getContext('2d');
+  const draw = () => { ctx.drawImage(im, 0, 0, W, H); shapes.forEach(s=>bbZeichne(ctx, s)); };
+  const mark = () => { ov.querySelectorAll('[data-bbt]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.bbt===tool)); ov.querySelectorAll('[data-bbc]').forEach(b=>{ b.setAttribute('aria-pressed', b.dataset.bbc===farbe); b.style.outline = b.dataset.bbc===farbe ? '3px solid #f5a623' : ''; }); ov.querySelectorAll('[data-bbd]').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.bbd===dicke)); };
+  const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX-r.left)*W/r.width), Math.round((e.clientY-r.top)*H/r.height)]; };
+  draw(); mark();
+  cv.addEventListener('pointerdown', e=>{
+    e.preventDefault(); const p = pos(e);
+    if(tool==='text'){ const tx = prompt('Text für das Bild:'); if(tx && tx.trim()){ shapes.push({t:'text', a:p, f:farbe, w:dicke*E*1.4, x:tx.trim()}); draw(); } return; }
+    try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    akt = tool==='stift' ? {t:'stift', p:[p], f:farbe, w:dicke*E} : {t:tool, a:p, b:p, f:farbe, w:dicke*E}; shapes.push(akt); draw();
+  });
+  cv.addEventListener('pointermove', e=>{ if(!akt) return; e.preventDefault(); const p = pos(e); if(akt.t==='stift') akt.p.push(p); else akt.b = p; draw(); });
+  const up = () => { if(!akt) return; if(akt.t!=='stift' && Math.hypot(akt.b[0]-akt.a[0], akt.b[1]-akt.a[1]) < E*2) shapes.pop(); akt = null; draw(); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  return await new Promise(resolve=>{
+    const zu = r => { ov.remove(); document.body.style.overflow = ''; window.scrollTo(0, scrollY); resolve(r); };
+    ov.addEventListener('click', e=>{
+      const b = e.target.closest('button'); if(!b) return;
+      if(b.dataset.bbt){ tool = b.dataset.bbt; mark(); if(tool==='text') toast('Jetzt ins Bild tippen, wo der Text stehen soll', 3000); }
+      else if(b.dataset.bbc){ farbe = b.dataset.bbc; mark(); }
+      else if(b.dataset.bbd){ dicke = +b.dataset.bbd; mark(); }
+      else if(b.dataset.bbx==='undo'){ shapes.pop(); draw(); }
+      else if(b.dataset.bbx==='clear'){ if(shapes.length && confirm('Alle Zeichnungen in diesem Bild löschen?')){ shapes = []; draw(); } }
+      else if(b.dataset.bbx==='cancel'){ if(!shapes.length || confirm('Änderungen verwerfen?')) zu(null); }
+      else if(b.dataset.bbx==='ok'){ draw(); cv.toBlob(bl=>zu(bl ? {blob:bl, mal:{W, H, s:shapes}} : null), 'image/jpeg', .85); }
+    });
+  });
+}
+const bbNeuId = () => 'bb'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const bbListe = () => [...dk.values()].filter(x=>x.kat===BB_KAT).sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')) || String(b.angelegt||'').localeCompare(String(a.angelegt||'')));
+function renderBilder(){
+  const ro = canWrite ? '' : 'disabled', list = bbListe(), bs = (projects.get(activeId)||{}).baustelle || settings.baustelle || '';
+  $('#main').innerHTML = `<div class="sheet">
+    <div class="sec"><button class="btn" data-dkkat="" type="button">← Dokumente</button></div>
+    <div class="sec"><h2>Baustellenbilder${bs?' <small>– '+esc(bs)+'</small>':''}</h2>
+      <p class="hint" style="margin:0 0 8px">Die Fotos werden bei dieser Baustelle abgelegt. Mit „✏ Zeichnen“ kannst du Pfeile, Striche, Rahmen, Kreise und Text ins Bild setzen. Danach das Bild teilen (WhatsApp, E-Mail …), herunterladen oder direkt als Aufgabe verschicken.</p>
+      <div class="prow" style="align-items:center">${ro ? '<span class="hint">Nur Lesezugriff.</span>' : '<label class="btn primary" for="bbcam" style="cursor:pointer">📷 Foto aufnehmen</label><label class="btn" for="bbgal" style="cursor:pointer">🖼 Aus Galerie / Dateien (mehrere)</label>'}<span class="hint" id="bbHint" style="margin:0"></span></div></div>
+    <div class="sec"><h2>Bilder <small>(${list.length})</small></h2>
+      ${list.length ? `<div class="bbgrid">${list.map(d=>{ const f = (d.dateien||[])[0]; return `<div class="bbcard" data-bbid="${esc(d.id)}">
+        ${f ? `<img src="${esc(dkSrc(f))}" alt="${esc(d.titel||'Baustellenbild')}" data-bbmal="${esc(d.id)}" loading="lazy">` : '<p class="hint">Bild fehlt</p>'}
+        <input type="text" data-bbtitel="${esc(d.id)}" value="${esc(d.titel||'')}" placeholder="Beschriftung, z. B. Riss Wand Achse 3" aria-label="Beschriftung" style="margin-top:6px" ${ro}>
+        <input type="date" data-bbdatum="${esc(d.id)}" value="${esc(d.datum||'')}" aria-label="Datum" style="margin-top:6px" ${ro}>
+        <div class="prow"><button class="btn primary" type="button" data-bbmal="${esc(d.id)}" ${ro}>✏ Zeichnen</button><button class="btn" type="button" data-bbteil="${esc(d.id)}" style="background:#25D366;color:#073b1a;border-color:#25D366;font-weight:700">Teilen</button><button class="btn" type="button" data-bbauf="${esc(d.id)}" ${ro}>→ Als Aufgabe</button></div>
+        <div class="prow"><button class="btn small" type="button" data-bbdl="${esc(d.id)}">⬇ Herunterladen</button>${d.orig ? `<button class="btn small" type="button" data-bborig="${esc(d.id)}" ${ro}>↺ Original</button>` : ''}<button class="btn small" type="button" data-bbdel="${esc(d.id)}" aria-label="Bild löschen" ${ro}>🗑 Löschen</button></div></div>`; }).join('')}</div>` : '<p class="hint" style="margin:0">Noch keine Bilder bei dieser Baustelle.</p>'}</div></div>`;
+}
+const bbName = d => String(d.titel||'Baustellenbild').replace(/[\\/:*?"<>|]+/g,'_').slice(0,60) + (d.datum ? '_'+d.datum : '') + '.jpg';
+async function bbBlob(src){ const r = await fetch(src); if(!r.ok) throw new Error('Bild nicht ladbar'); return r.blob(); }
+document.addEventListener('change', async ev=>{
+  const el = ev.target; if(el.id!=='bbcam' && el.id!=='bbgal') return;
+  const files = [...el.files]; el.value = ''; if(!files.length || !canWrite) return;
+  const h = () => $('#bbHint'); let ok = 0, err = '';
+  for(const f of files){
+    if(h()) h().textContent = `Lade Bild ${ok+1} von ${files.length} …`;
+    const d = {id:bbNeuId(), kat:BB_KAT, typ:'bild', titel:'', datum:todayKey(), notiz:'', dateien:[], angelegt:new Date().toISOString()};
+    try{ const x = await dkFile(f, d); d.dateien = [x]; dkSave(d); ok++; }
+    catch(e){ console.error(e); err = /heic|heif/i.test(f.type+f.name) ? 'HEIC-Fotos werden nicht unterstützt, bitte als JPEG aufnehmen' : (e?.code||e?.message||'Fehler'); }
+  }
+  if(tab==='doku' && dkKat===BB_KAT && !dkCur) renderBilder();
+  if(h()) h().textContent = err ? `${ok} von ${files.length} geladen. Fehler: ${err}` : (ok ? `✓ ${ok} Bild${ok>1?'er':''} gespeichert` : '');
+});
+const bbTimer = {};
+document.addEventListener('input', ev=>{
+  const el = ev.target; const id = el.dataset && (el.dataset.bbtitel || el.dataset.bbdatum); if(!id || !canWrite) return;
+  const d = dk.get(id); if(!d) return; if(el.dataset.bbtitel) d.titel = el.value; else d.datum = el.value;
+  clearTimeout(bbTimer[id]); bbTimer[id] = setTimeout(()=>dkSave(d), 600);
+});
+document.addEventListener('click', async ev=>{
+  const t = ev.target.closest('[data-bbmal],[data-bbteil],[data-bbauf],[data-bbdl],[data-bborig],[data-bbdel]'); if(!t || t.disabled) return;
+  const id = t.dataset.bbmal || t.dataset.bbteil || t.dataset.bbauf || t.dataset.bbdl || t.dataset.bborig || t.dataset.bbdel, d = dk.get(id); if(!d) return;
+  const f = (d.dateien||[])[0];
+  if(t.dataset.bbmal){
+    if(!canWrite || !f) return;
+    const r = await bildMalen(dkSrc(d.orig || f), d.mal); if(!r) return;
+    const h = $('#bbHint'); if(h) h.textContent = 'Bild wird gespeichert …';
+    try{
+      const orig = d.orig || f, alt = d.orig ? f : null;
+      const x = await dkFile(new File([r.blob], bbName(d), {type:'image/jpeg'}), {dateien:[orig]});
+      d.orig = orig; d.dateien = [x]; d.mal = r.mal; clearTimeout(bbTimer[id]); dkSave(d);
+      if(alt && alt.id && alt.id!==orig.id && assets) assets.delete(alt.id).catch(()=>{});
+      renderBilder(); toast('✓ Bild gespeichert');
+    }catch(e){ console.error(e); if(h) h.textContent = 'Fehler: '+(e?.code||e?.message||'Speichern fehlgeschlagen'); }
+    return;
+  }
+  if(t.dataset.bbteil){ if(f) waShareFiles([{url:dkSrc(f), name:bbName(d)}], d.titel || 'Baustellenbild'); return; }
+  if(t.dataset.bbdl){
+    if(!f) return;
+    try{ const u = URL.createObjectURL(await bbBlob(dkSrc(f))); const a = document.createElement('a'); a.href = u; a.download = bbName(d); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 4000); }
+    catch(e){ toast('Herunterladen nicht möglich: '+(e?.message||'Fehler')); }
+    return;
+  }
+  if(t.dataset.bborig){
+    if(!canWrite || !d.orig || !confirm('Zeichnungen entfernen und das Originalfoto wiederherstellen?')) return;
+    const alt = f; d.dateien = [d.orig]; delete d.orig; d.mal = null; dkSave(d);
+    if(alt && alt.id && assets) assets.delete(alt.id).catch(()=>{});
+    renderBilder(); return;
+  }
+  if(t.dataset.bbdel){ if(!canWrite || !confirm('Dieses Bild löschen? (Es kommt in den Papierkorb.)')) return; dkDel(id); renderBilder(); return; }
+  if(t.dataset.bbauf){
+    if(!canWrite || !f) return;
+    try{
+      const b = await bbBlob(dkSrc(f)); const ph = await todoPhoto(new File([b], bbName(d), {type:b.type||'image/jpeg'}), {photos:tqPhotos});
+      tqPhotos.push(ph); tab = 'todo'; tcur = null; vcur = null; vdraft = null; render(); window.scrollTo(0,0);
+      const ta = $('#tq_text'); if(ta){ if(d.titel && !ta.value) ta.value = d.titel; ta.focus(); }
+      const h = $('#tqphHint'); if(h) h.textContent = 'Bild ist angehängt';
+      toast('Bild ist angehängt – Aufgabe eintragen und hinzufügen', 4000);
+    }catch(e){ console.error(e); toast('Bild konnte nicht übernommen werden: '+(e?.message||'Fehler'), 5000); }
+  }
+});
+/* Zeichnen auch bei Aufgaben-Bildern */
+document.addEventListener('click', async ev=>{
+  const t = ev.target.closest('[data-tmal],[data-tqmal]'); if(!t || !canWrite) return; ev.preventDefault(); ev.stopPropagation();
+  const quick = t.hasAttribute('data-tqmal'), n = +(quick ? t.dataset.tqmal : t.dataset.tmal);
+  const liste = quick ? tqPhotos : ((todos.get(tcur)||{}).photos || []), x = liste[n]; if(!x) return; const id = tcur;
+  const r = await bildMalen(photoSrc(x)); if(!r) return;
+  try{
+    const ph = await todoPhoto(new File([r.blob], x.name || 'Bild.jpg', {type:'image/jpeg'}), {photos:liste.filter((_,i)=>i!==n)});
+    if(quick){ tqPhotos[n] = ph; const th = $('#tqthumbs'); if(th) th.innerHTML = tqThumbs(); }
+    else { const dd = todos.get(id); if(!dd) return; dd.photos[n] = ph; scheduleTodo(id); if(tab==='todo' && tcur===id) renderTodos(); }
+    toast('✓ Bild gespeichert');
+  }catch(e){ console.error(e); toast('Speichern nicht möglich: '+(e?.message||'Fehler'), 5000); }
+}, true);
 let dkNoAuto = false;
 document.addEventListener('change', ev=>{ if(ev.target.id==='tlnSel' && tab==='doku' && dk.has(ev.target.value)){ dkCur = ev.target.value; dkAsk = false; renderDoku(); window.scrollTo(0,0); } });
 document.addEventListener('change', ev=>{
@@ -2800,6 +2980,7 @@ document.addEventListener('change', ev=>{
 function renderDoku(){
   if(dkCur && dk.has(dkCur)) return renderDokuDetail(dk.get(dkCur));
   dkCur = null;
+  if(dkKat===BB_KAT) return renderBilder();
   if((dkKat==='Rapporte' || dkKat===AM_KAT || dkKat===NA_KAT) && !dkNoAuto){
     const ty = dkKat==='Rapporte' ? 'tln' : dkKat===NA_KAT ? 'nta' : 'aufm';
     const tl = [...dk.values()].filter(x=>x.typ===ty).sort((a,b)=>String(b.angelegt||'').localeCompare(String(a.angelegt||'')));
@@ -2831,7 +3012,7 @@ function renderDoku(){
     <div class="sec"><h2>Dokumente <small>(${list.length})</small></h2>
       ${list.length ? list.map(x=>`<div style="display:flex;gap:6px;margin-bottom:6px;align-items:stretch"><button class="btn" data-dkopen="${esc(x.id)}" type="button" style="display:block;flex:1;text-align:left"><b>${esc(x.titel||'(ohne Titel)')}</b><br><small>${x.datum?esc(fmtDate(x.datum)):''}${(x.dateien||[]).length?' · '+(x.dateien||[]).length+' Datei'+((x.dateien||[]).length>1?'en':''):''}</small></button>${(DK_MAILKAT.includes(dkKat) && (x.dateien||[]).length)?`<button class="btn primary" data-dkmail="${esc(x.id)}" type="button" aria-label="Per E-Mail verschicken" style="flex:none;min-width:56px">✉</button>`:''}</div>`).join('') : '<p class="hint" style="margin:0">Noch keine Dokumente in dieser Unterkategorie.</p>'}</div>
     <div class="sec"><details><summary style="cursor:pointer;color:var(--mute)">Unterkategorien verwalten</summary>
-      <div class="prow" style="flex-wrap:wrap;margin:8px 0">${kats.map(k=>`<span class="btn small" style="display:inline-flex;gap:6px;align-items:center">${esc(k)} ${(k===DK_LV||k===ZE_KAT)?'':`<button type="button" data-dkrmkat="${esc(k)}" aria-label="Kategorie entfernen" style="border:0;background:none;font-size:16px">×</button>`}</span>`).join('')}</div>
+      <div class="prow" style="flex-wrap:wrap;margin:8px 0">${kats.map(k=>`<span class="btn small" style="display:inline-flex;gap:6px;align-items:center">${esc(k)} ${(k===DK_LV||k===ZE_KAT||k===BB_KAT)?'':`<button type="button" data-dkrmkat="${esc(k)}" aria-label="Kategorie entfernen" style="border:0;background:none;font-size:16px">×</button>`}</span>`).join('')}</div>
       <div class="prow"><input type="text" id="dk_newkat" placeholder="Neue Unterkategorie, z. B. Stundenzettel" style="flex:1"><button class="btn" id="dkAddKat" type="button">+ Kategorie</button></div></details></div></div>`;
 }
 
@@ -4037,6 +4218,7 @@ document.addEventListener('click', ev=>{
   if(r==='bespr'||r==='intern'||r==='anw'){ ptype = r; tab = 'protokoll'; pcur = null; pdelAsk = false; render(); window.scrollTo(0,0); }
   else if(r==='bl'){ tab = 'bl'; render(); window.scrollTo(0,0); }
   else if(r==='doku'){ tab = 'doku'; dkCur = null; dkKat = ''; render(); window.scrollTo(0,0); }
+  else if(r==='bilder'){ tab = 'doku'; dkCur = null; dkKat = BB_KAT; render(); window.scrollTo(0,0); }
   else if(r==='schrift'){ tab = 'schrift'; render(); window.scrollTo(0,0); }
   else if(r==='anfr'){ tab = 'anfr'; render(); window.scrollTo(0,0); }
   else if(r==='order'){ tab = 'order'; ocur = null; render(); window.scrollTo(0,0); }
@@ -5521,7 +5703,7 @@ function renderTodos(){
         <div class="dictrow"><button class="btn small" type="button" data-dictate="t_text" ${ro}>Diktieren</button></div><div id="t_trl">${trBtns(t.text)}</div></div>
       <div class="full"><label for="tf_ersteller">Ersteller</label><input type="text" id="tf_ersteller" data-tf="ersteller" autocomplete="name" value="${esc(t.ersteller)}" ${ro}></div>
       <div class="full"><label for="tf_ort">Ort</label><input type="text" id="tf_ort" data-tf="ort" value="${esc(t.ort)}" placeholder="z. B. Baucontainer, 2. OG Bauteil 1" ${ro}>
-        <div class="photos" id="tphotos" style="margin-top:8px">${(t.photos||[]).map((x,n)=>`<div class="ph"><img decoding="async" alt="Foto ${n+1}" ${x.fid?`data-fid="${x.fid}"`:''} src="${esc(photoSrc(x))}"><button type="button" data-tdelph="${n}" aria-label="Foto entfernen" ${ro}>×</button></div>`).join('')}</div>
+        <div class="photos" id="tphotos" style="margin-top:8px">${(t.photos||[]).map((x,n)=>`<div class="ph"><img decoding="async" alt="Foto ${n+1}" ${x.fid?`data-fid="${x.fid}"`:''} src="${esc(photoSrc(x))}"><button type="button" class="phmal" data-tmal="${n}" aria-label="Im Bild zeichnen" ${ro}>✏</button><button type="button" data-tdelph="${n}" aria-label="Foto entfernen" ${ro}>×</button></div>`).join('')}</div>
         ${ro?'<span class="btn" aria-disabled="true">Bilder zum Ort laden</span>':'<label class="btn" for="tfile" style="cursor:pointer;display:inline-block;font:500 16px var(--body);text-transform:none;letter-spacing:0;color:var(--ink);margin:0">Bilder zum Ort laden</label>'}<span class="hint" id="tphHint"></span></div>
       <div class="full"><label for="tf_ausf">Ausführung durch</label><input type="text" id="tf_ausf" data-tf="ausf" value="${esc(t.ausf)}" placeholder="Name / Firma" ${ro}></div>
       <div class="full"><label for="tf_faellig">Erledigen bis</label><input type="date" id="tf_faellig" data-tf="faellig" value="${esc(t.faellig)}" ${ro}></div>
@@ -5958,7 +6140,7 @@ async function todoPhoto(f, dd){
   return {data, name:f.name};
 }
 let tqPhotos = [], tplVert = null;
-function tqThumbs(){ return tqPhotos.map((p,i)=>`<span style="position:relative;display:inline-block;margin:8px 8px 0 0"><img src="${p.data}" alt="" style="height:84px;max-width:140px;object-fit:cover;border-radius:6px;border:1px solid #ccc;display:block"><button type="button" data-tqrm="${i}" aria-label="Bild entfernen" style="position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:1px solid #888;background:#fff;font-size:16px;line-height:1">×</button></span>`).join(''); }
+function tqThumbs(){ return tqPhotos.map((p,i)=>`<span style="position:relative;display:inline-block;margin:8px 8px 0 0"><img src="${p.data}" alt="" style="height:84px;max-width:140px;object-fit:cover;border-radius:6px;border:1px solid #ccc;display:block"><button type="button" data-tqmal="${i}" aria-label="Im Bild zeichnen" style="position:absolute;top:-8px;left:-8px;width:26px;height:26px;border-radius:50%;border:1px solid #888;background:#fff;font-size:14px;line-height:1">✏</button><button type="button" data-tqrm="${i}" aria-label="Bild entfernen" style="position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:1px solid #888;background:#fff;font-size:16px;line-height:1">×</button></span>`).join(''); }
 document.addEventListener('click', ev=>{
   const b = ev.target.closest && ev.target.closest('[data-tqrm]'); if(!b) return;
   tqPhotos.splice(+b.dataset.tqrm,1); const t = $('#tqthumbs'); if(t) t.innerHTML = tqThumbs();
