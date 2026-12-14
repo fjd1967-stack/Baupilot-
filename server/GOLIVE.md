@@ -23,6 +23,15 @@ Der Verkauf ist abgeschaltet (`shop: false` in `site.config.js`). Erst wenn alle
 - **Vor dem Start:** `tools/vendor.sh` auf dem Server ausführen und danach `python3 tools/portiere.py tools/artifact-quelle.html bau.html --lokal` (Bibliotheken vom eigenen Server statt von CDNs, Datenschutz). Dann PDF-Funktionen von Hand durchspielen.
 - **Noch AWR-spezifisch (für andere Firmen anpassen):** Belegesammlung (AWR-Excel-Vorlage, Kontenschlüssel), Nachtrags-Sonderformat Uhlandquartier (greift nur bei Baustellen mit „Uhland“ im Namen). Firmenname, Adresse, Fußzeilen und Rückfrage-Text kommen aus den Firmendaten des Kontos.
 
+## Eigene Nutzung ohne Shop (z. B. AWR intern, Abgleich iPhone ↔ Windows-Rechner)
+Für den Abgleich zwischen Geräten braucht es nur den Server, **kein Stripe**. Mindestens nötig: Server (Hetzner), Domain, Absender-Postfach mit SMTPS (Port 465) für die Anmelde-Links. `STRIPE_*` bleibt leer, `shop: false`.
+```
+cd /opt/bau/server && docker compose -f deploy/docker-compose.yml exec app \
+  node src/konto-anlegen.js --firma "AWR Abbruch GmbH" --name "Frank Dieterle" --email <adresse> \
+  --strasse "Am Guten Mann 1" --plz 56218 --ort "Mülheim-Kärlich" --belegvorlage awr --nutzer 10
+```
+Danach auf jedem Gerät `https://DOMAIN/login.html` öffnen, E-Mail eingeben, Link öffnen. Jedes Gerät bleibt angemeldet; Daten und Bilder gleichen sich etwa alle 6 Sekunden ab. Jede Firma sieht nur ihre eigenen Daten (getestet in `test/konto.test.js`). Daten aus dem Probelauf: dort unter Baustelle → Datensicherung als ZIP speichern, auf dem Server über „Sicherung wiederherstellen“ einlesen.
+
 ## Noch nicht gegen echte Dienste geprüft (geht erst mit Konten)
 - Stripe live (nur mit Test-Schlüsseln und Testkarte bzw. Test-IBAN prüfen)
 - Mailversand über das echte Postfach
