@@ -14,8 +14,8 @@
   var ALLE = ['aufgaben', 'belege', 'information', 'arbeitseinteilung', 'fotos', 'bautagebuch', 'rapporte', 'aufmass', 'dokumente', 'lv', 'nachtraege', 'bauzeitenplan', 'anfragen', 'sicherung', 'teamuebersicht'];
   if (LOKAL) {
     try { PROFIL = JSON.parse(localStorage.getItem('bp_profil') || 'null'); } catch (e) { PROFIL = null; }
-    if (!PROFIL || !PROFIL.name) { // erst Daten eintragen (einmalig), dann zurück
-      location.replace('start.html');
+    if (!PROFIL || !PROFIL.name || PROFIL.v !== 2) { // erst Daten eintragen (einmalig, bzw. Firma/Person neu aufteilen), dann zurück
+      location.replace(PROFIL && PROFIL.name ? 'start.html?aendern=1' : 'start.html');
       window.__ME = { name: '', firma: '', rolle: 'chef', funktionen: [] }; window.__F = {};
       window.claude = { use: function () { return new Promise(function () {}); } };
       return;
@@ -25,13 +25,14 @@
     try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) {}
   }
   ME = ME || { name: 'Gast', firma: '', rolle: 'mitglied', funktionen: [], variante: 'polier' };
-  var FD = LOKAL ? Object.assign({}, PROFIL, { name: PROFIL.firma || '' }) : (sync('/api/firma') || {}), PR = LOKAL ? { handy: PROFIL.tel, email: PROFIL.mail } : (sync('/api/profil') || {});
+  var FD = LOKAL ? { name: PROFIL.firma || '', strasse: PROFIL.fstrasse || '', plz: PROFIL.fplz || '', ort: PROFIL.fort || '', tel: PROFIL.ftel || '', fax: PROFIL.ffax || '', mail: PROFIL.fmail || '', web: PROFIL.fweb || '' } : (sync('/api/firma') || {}), PR = LOKAL ? { handy: PROFIL.tel, email: PROFIL.mail, zusatz: PROFIL.zusatz } : (sync('/api/profil') || {});
   ROLLE.chef = ME.rolle === 'chef';
   var F = { name: FD.name || ME.firma || '', strasse: FD.strasse || '', plz: FD.plz || '', ort: FD.ort || '', tel: FD.tel || '', fax: FD.fax || '', belegvorlage: FD.belegvorlage || '', belegkategorien: FD.belegkategorien, mail: FD.mail || '', web: FD.web || '' };
   window.__ME = ME; window.__F = F;
+  window.__ZUSATZ = String(PR.zusatz || ('Bauleitung ' + (ME.name || ''))).trim();
   window.__RUECK = 'Rückfragen und Rückantwort bitte an ' + ME.name + (PR.handy ? ', T: ' + PR.handy : '') + ((PR.email || ME.rolle === 'chef' && F.mail) ? ', E-Mail: ' + (PR.email || F.mail) : '') + '.';
   window.__FUSS1 = (F.name + '  •  ' + F.strasse + '  •  ' + F.plz + ' ' + F.ort).toUpperCase().replace(/GMBH/, 'GmbH');
-  window.__FUSS2 = 'Tel. ' + F.tel + (F.fax ? '  •  Fax ' + F.fax : '') + (F.mail ? '  •  ' + F.mail : '');
+  window.__FUSS2 = [F.tel ? 'Tel. ' + F.tel : '', F.fax ? 'Fax ' + F.fax : '', F.mail, window.__ZUSATZ].filter(Boolean).join('  •  ');
   function api(m, p, b, roh) {
     var opt = { method: m, credentials: 'same-origin', headers: {} };
     if (roh) { opt.headers['Content-Type'] = roh.typ; opt.headers['X-Dateiname'] = encodeURIComponent(roh.name || ''); opt.body = roh.blob; }

@@ -59,7 +59,7 @@ ers("Barauslagenabrechnung (AWR-Vorlage)", "Barauslagenabrechnung", 'awrk')
 gate = """<script>(function(){var M={bt:'bautagebuch',bespr:'dokumente',intern:'dokumente',todo:'aufgaben',info:'information',ae:'arbeitseinteilung',order:'anfragen',bl:'aufgaben',doku:'dokumente',schrift:'dokumente',anfr:'anfragen',belege:'belege'};
 function gate(){var f=(window.__ME&&__ME.funktionen)||[];document.querySelectorAll('#rubs [data-rub]').forEach(function(b){var k=M[b.dataset.rub];if(k&&f.indexOf(k)<0)b.style.display='none'})}
 gate();new MutationObserver(gate).observe(document.getElementById('rubs')||document.body,{childList:true,subtree:true});
-var h=document.querySelector('.brand');if(h&&window.__ME){var s=document.createElement('small');s.textContent=__ME.firma+' · '+__ME.name;h.appendChild(s)}})();</script>
+var h=document.querySelector('.brand');if(h&&window.__ME){var s=document.createElement('small');s.textContent=((window.__F&&__F.name)||__ME.firma)+' · '+(window.__ZUSATZ||__ME.name);h.appendChild(s);if(window.__LOKAL){var l=document.createElement('a');l.href='start.html?aendern=1';l.textContent='  ✎ Firma / Daten ändern';l.style.cssText='margin-left:8px;color:inherit;text-decoration:underline';s.appendChild(l)}}})();</script>
 """
 ers('<main class="wrap" id="main"></main>', gate + '<main class="wrap" id="main"></main>', 'gate', soll=1)
 # Dateien relativ ausliefern (_blob/<id> statt /_blob/<id>): geht auf dem Server wie bisher und auch unter einem Unterpfad

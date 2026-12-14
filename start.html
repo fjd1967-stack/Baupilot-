@@ -50,19 +50,34 @@
     <div class="karte">
       <div class="schritt"><b>1</b> Deine Daten (nur einmal)</div>
       <form id="f" autocomplete="on" novalidate>
+        <p class="hinweis" id="v2hinweis" hidden><b>Neu:</b> Firma und deine persönlichen Daten werden jetzt getrennt eingetragen. Bitte einmal prüfen und speichern.</p>
+        <div class="schritt" style="margin-top:4px">Firma <span class="klein">(steht auf allen Formularen, Kopf und Fußzeile)</span></div>
+        <label for="firma">Firmenname</label>
+        <input id="firma" autocomplete="organization" placeholder="z. B. AWR Abbruch GmbH">
+        <button type="button" id="awr" class="klein" style="margin:8px 0 4px;padding:10px 14px;border-radius:8px;border:2px solid #ff5a14;background:#fff3ec;color:#b33c00;font:600 15px inherit;cursor:pointer">AWR Abbruch GmbH mit Firmenanschrift eintragen</button>
+        <label for="fstrasse">Straße und Nr. der Firma</label>
+        <input id="fstrasse" autocomplete="off">
+        <div class="zeile">
+          <div><label for="fplz">PLZ</label><input id="fplz" inputmode="numeric" autocomplete="off"></div>
+          <div><label for="fort">Ort</label><input id="fort" autocomplete="off"></div>
+        </div>
+        <div class="zeile">
+          <div><label for="ftel">Telefon Firma</label><input id="ftel" type="tel" autocomplete="off"></div>
+          <div><label for="ffax">Fax <span class="klein">(optional)</span></label><input id="ffax" type="tel" autocomplete="off"></div>
+        </div>
+        <label for="fmail">E-Mail Firma</label>
+        <input id="fmail" type="email" autocomplete="off" placeholder="z. B. info@firma.de">
+        <label for="fweb">Internetseite <span class="klein">(optional)</span></label>
+        <input id="fweb" autocomplete="off" placeholder="z. B. www.firma.de">
+
+        <div class="schritt" style="margin-top:18px">Deine Daten</div>
         <label for="name">Dein Name</label>
         <input id="name" autocomplete="name" placeholder="Vor- und Nachname">
-        <label for="firma">Firma</label>
-        <input id="firma" autocomplete="organization" placeholder="Name der Firma">
-        <label for="strasse">Straße und Nr. <span class="klein">(für Briefkopf, kann leer bleiben)</span></label>
-        <input id="strasse" autocomplete="street-address">
-        <div class="zeile">
-          <div><label for="plz">PLZ</label><input id="plz" autocomplete="postal-code" inputmode="numeric"></div>
-          <div><label for="ort">Ort</label><input id="ort" autocomplete="address-level2"></div>
-        </div>
-        <label for="tel">Handynummer <span class="klein">(für Rückfragen)</span></label>
+        <label for="zusatz">Zeile unter dem Firmennamen <span class="klein">(frei wählbar)</span></label>
+        <input id="zusatz" placeholder="z. B. Bauleitung Frank Dieterle">
+        <label for="tel">Deine Handynummer <span class="klein">(für Rückfragen)</span></label>
         <input id="tel" type="tel" autocomplete="tel">
-        <label for="mail">E-Mail</label>
+        <label for="mail">Deine E-Mail</label>
         <input id="mail" type="email" autocomplete="email">
         <p class="fehler" id="fehler" role="alert"></p>
         <button class="gross" type="submit" id="los">BauPilot starten</button>
@@ -99,25 +114,37 @@
     <div class="geraet" id="g-android"><ol>
       <li>In Chrome oben rechts auf die <b>drei Punkte</b> tippen.</li>
       <li><b>App installieren</b> bzw. <b>Zum Startbildschirm hinzufügen</b> wählen.</li></ol></div>
-    <div class="hinweis"><b>Wichtig:</b> Die Daten bleiben nur auf diesem Gerät. Bitte in der App unter Einstellungen gelegentlich die <b>Datensicherung (ZIP)</b> machen. Direkt per E-Mail senden und die automatische Übersetzung gibt es in der Testversion noch nicht; PDF speichern und per WhatsApp verschicken geht.</div>
+    <div class="hinweis"><b>Wichtig:</b> Die Daten bleiben nur auf diesem Gerät. Bitte in der App unter Einstellungen gelegentlich die <b>Datensicherung (ZIP)</b> machen. Firma und Daten lassen sich jederzeit in der App oben unter „✎ Firma / Daten ändern“ anpassen.</div>
   </div>
 </div>
 
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  var KEYS = ['name', 'firma', 'strasse', 'plz', 'ort', 'tel', 'mail'];
+  var KEYS = ['firma', 'fstrasse', 'fplz', 'fort', 'ftel', 'ffax', 'fmail', 'fweb', 'name', 'zusatz', 'tel', 'mail'];
+  var AWR = { firma: 'AWR Abbruch GmbH', fstrasse: 'Am Guten Mann 1', fplz: '56218', fort: 'Mülheim-Kärlich', ftel: '+49 26 30 / 96 26-0', ffax: '+49 26 30 / 96 26-26', fmail: 'info@awr-abbruch.de', fweb: 'www.awr-abbruch.de' };
   var p = null;
   try { p = JSON.parse(localStorage.getItem('bp_profil') || 'null'); } catch (e) {}
   var aendern = /[?&]aendern/.test(location.search);
+  // Altes Profil (Firma und Person gemischt) einmalig aufteilen
+  if (p && p.v !== 2) {
+    var alt = p; p = { name: alt.name || '', tel: alt.tel || '', mail: alt.mail || '' };
+    var fi = String(alt.firma || '').trim(); if (fi && fi.toLowerCase() === String(alt.name || '').trim().toLowerCase()) fi = '';
+    if (/\bawr\b/i.test(fi)) Object.keys(AWR).forEach(function (k) { p[k] = AWR[k]; });
+    else if (fi) { p.firma = fi; p.fstrasse = alt.strasse || ''; p.fplz = alt.plz || ''; p.fort = alt.ort || ''; }
+    p.zusatz = p.name ? 'Bauleitung ' + p.name : '';
+    aendern = true; $('v2hinweis').hidden = false;
+  }
 
   function zeige() {
     var da = p && p.name && !aendern;
     $('neu').hidden = !!da; $('da').hidden = !da;
     $('n2').textContent = da ? '✓' : '2';
-    if (da) $('wer').textContent = p.name + (p.firma ? ' · ' + p.firma : '');
+    if (da) $('wer').textContent = (p.firma ? p.firma + ' · ' : '') + (p.zusatz || p.name);
     if (p) KEYS.forEach(function (k) { if (p[k]) $(k).value = p[k]; });
   }
+  $('awr').addEventListener('click', function () { Object.keys(AWR).forEach(function (k) { $(k).value = AWR[k]; }); if (!$('zusatz').value && $('name').value) $('zusatz').value = 'Bauleitung ' + $('name').value.trim(); });
+  $('name').addEventListener('change', function () { if (!$('zusatz').value.trim() && this.value.trim()) $('zusatz').value = 'Bauleitung ' + this.value.trim(); });
   zeige();
   $('aendern').addEventListener('click', function (e) { e.preventDefault(); aendern = true; zeige(); });
 
@@ -138,7 +165,9 @@
     e.preventDefault();
     var o = {}; KEYS.forEach(function (k) { o[k] = $(k).value.trim(); });
     if (o.name.length < 3) { $('fehler').textContent = 'Bitte Vor- und Nachname eintragen.'; $('name').focus(); return; }
-    if (!o.firma) { $('fehler').textContent = 'Bitte die Firma eintragen.'; $('firma').focus(); return; }
+    if (!o.firma) { $('fehler').textContent = 'Bitte den Firmennamen eintragen.'; $('firma').focus(); return; }
+    if (o.firma.toLowerCase() === o.name.toLowerCase()) { $('fehler').textContent = 'Bei „Firmenname“ bitte die Firma eintragen (z. B. AWR Abbruch GmbH), nicht deinen Namen.'; $('firma').focus(); return; }
+    o.v = 2;
     try { localStorage.setItem('bp_profil', JSON.stringify(o)); } catch (x) { $('fehler').textContent = 'Dieses Gerät erlaubt kein Speichern (privater Modus?). Bitte normal in Safari/Chrome öffnen.'; return; }
     $('los').disabled = true; $('los').textContent = 'Einen Moment …';
     Promise.race([swBereit, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { location.href = 'bau.html'; });
