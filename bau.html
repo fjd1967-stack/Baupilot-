@@ -1,7 +1,7 @@
 <!doctype html><html><head><link rel="manifest" href="bau.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#ff5a14"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BauPilot"><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <script src="claude-shim.js"></script>
 <script src="bau-ext.js"></script>
-<script src="sprachen.js"></script><script src="woerter.js"></script><script src="i18n.js"></script>
+<script src="sprachen.js"></script><script src="woerter.js"></script><script src="i18n.js"></script><script src="wetter.js"></script>
 <title>BauPilot</title>
 <link rel="stylesheet" href="schriften.css">
 <style>
@@ -1635,7 +1635,7 @@ function renderDay0(){
   const auto = e.wetter.quelle==='auto' ? `<span class="autobadge">automatisch eingetragen</span>` : '';
   const wetterHint = !settings.plzOrt
     ? 'Das Wetter wird eingetragen, sobald der Ort unter „Baustelle“ bekannt ist.'
-    : (e.wetter.quelle==='auto' ? 'Quelle: Deutscher Wetterdienst, Ort laut Baustellendaten. Änderungen von Hand bleiben erhalten.' : `Das Wetter für ${esc(settings.plzOrt)} wird abends automatisch eingetragen. Du kannst es jederzeit ändern.`);
+    : (e.wetter.quelle==='auto' ? 'Quelle: Deutscher Wetterdienst, Ort laut Baustellendaten. Änderungen von Hand bleiben erhalten.' : `Das Wetter für ${esc(settings.plzOrt)} wird automatisch eingetragen, sobald eine Internetverbindung besteht. Du kannst es jederzeit ändern.`);
   const oldPh = m.querySelector('#photos');
   m.innerHTML = `
   <div class="sheet">
