@@ -41,7 +41,43 @@
     return fetch(p, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.fehler || ('Fehler ' + r.status)); e.status = r.status; throw e; } return j; }); });
   }
-  function uebersetzen(texte, nach) { return post('/api/uebersetzen', { texte: texte, nach: nach }).then(function (r) { return r.texte; }); }
+  // Ohne eigenen Server (z. B. GitHub Pages) übersetzt der Browser direkt über den Google-Übersetzer.
+  // Funktioniert für jede Sprache mit ISO-Kürzel, also auch für Sprachen, die später in sprachen.js dazukommen.
+  var OHNE_SERVER = !!window.__LOKAL;
+  function stuecke(text) { // lange Texte in Stücke an Zeilen- bzw. Satzgrenzen (Adresslänge begrenzt)
+    var max = 1500, out = [], rest = String(text);
+    while (rest.length > max) {
+      var cut = rest.lastIndexOf('\n', max); if (cut < max / 3) cut = rest.lastIndexOf('. ', max) + 1; if (cut < max / 3) cut = rest.lastIndexOf(' ', max); if (cut < 1) cut = max;
+      out.push(rest.slice(0, cut)); rest = rest.slice(cut);
+    }
+    out.push(rest); return out;
+  }
+  function googleEins(text, nach) {
+    if (!String(text).trim()) return Promise.resolve(String(text));
+    return Promise.all(stuecke(text).map(function (st) {
+      var lead = /^\s*/.exec(st)[0], trail = /\s*$/.exec(st)[0];
+      if (!st.trim()) return Promise.resolve(st);
+      var u = 'https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=auto&tl=' + encodeURIComponent(nach) + '&q=' + encodeURIComponent(st.trim());
+      return fetch(u).then(function (r) { if (!r.ok) { var e = new Error('Übersetzung ' + r.status); e.status = r.status; throw e; } return r.json(); })
+        .then(function (j) { return lead + (j && j[0] || []).map(function (x) { return x && x[0] || ''; }).join('') + trail; });
+    })).then(function (teile) { return teile.join(''); });
+  }
+  function googleUebersetzen(texte, nach) {
+    var i = 0, erg = [];
+    function weiter() { // höchstens 6 gleichzeitig, damit der Dienst nicht blockiert
+      if (i >= texte.length) return Promise.resolve();
+      var k = i++; return googleEins(texte[k], nach).then(function (t) { erg[k] = t; return weiter(); });
+    }
+    var arbeiter = []; for (var a = 0; a < Math.min(6, texte.length); a++) arbeiter.push(weiter());
+    return Promise.all(arbeiter).then(function () { return erg; });
+  }
+  function uebersetzen(texte, nach) {
+    if (OHNE_SERVER) return googleUebersetzen(texte, nach);
+    return post('/api/uebersetzen', { texte: texte, nach: nach }).then(function (r) { return r.texte; }).catch(function (e) {
+      if (e && (e.status === 404 || e.status === 405 || e.status === 501 || e.status === undefined)) { OHNE_SERVER = true; return googleUebersetzen(texte, nach); }
+      throw e;
+    });
+  }
 
   // ---------- Warteschlange für unbekannte Texte (gesammelt, höchstens 30 je Anfrage)
   var wartend = {}, laeuft = false, timer = null, fehlerBis = {};
@@ -155,7 +191,7 @@
     if (!S[code]) return;
     LS.set('sprache', code);
     var fertig = function () { location.reload(); };
-    if (ME) post('/api/sprache', { sprache: code }).then(function () { LS.del('spracheWahl'); fertig(); }).catch(fertig);
+    if (ME && !window.__LOKAL) post('/api/sprache', { sprache: code }).then(function () { LS.del('spracheWahl'); fertig(); }).catch(fertig);
     else { LS.set('spracheWahl', code); fertig(); }
   }
   function dialog(erstmals) {
@@ -185,7 +221,8 @@
   // ---------- Start
   function start() {
     var wahl = LS.get('spracheWahl');
-    if (ME) {
+    if (ME && window.__LOKAL) { lang = S[LS.get('sprache')] ? LS.get('sprache') : 'de'; ME.sprache = lang; ME.spracheGesetzt = true; }
+    else if (ME) {
       if (!ME.spracheGesetzt && wahl && S[wahl] && wahl !== ME.sprache) { post('/api/sprache', { sprache: wahl }).then(function () { LS.del('spracheWahl'); location.reload(); }).catch(function () {}); }
       lang = S[ME.sprache] ? ME.sprache : 'de';
     } else lang = S[LS.get('sprache')] ? LS.get('sprache') : 'de';

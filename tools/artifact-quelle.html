@@ -1035,6 +1035,8 @@ function dbStore(){
     async delOldBeleg(pid,id){ await db.doc(`projekte/${pid}/belege/${id}`).delete(); },
     async getBConf(){ const d = await db.doc('config/belege').get(); return d.exists ? cl(d.data()) : {}; },
     setBConf:(d)=>db.doc('config/belege').set(d),
+    async getKontakte(){ const d = await db.doc('config/kontakte').get(); return d.exists ? cl(d.data()) : null; },
+    setKontakte:(d)=>db.doc('config/kontakte').set(d),
     setEntry:(pid,k,d)=>db.doc(`projekte/${pid}/entries/${k}`).set(d),
     async getEntry(pid,k){ const d = await db.doc(`projekte/${pid}/entries/${k}`).get(); return d.exists ? cl(d.data()) : null; },
     setProject:(pid,d)=>db.doc(`projekte/${pid}`).set(d),
@@ -1086,6 +1088,7 @@ function localStore(){
     async oldBelege(pid){ return Object.entries(L.projects[pid]?.b||{}); },
     async delOldBeleg(pid,id){ if(L.projects[pid]?.b){ delete L.projects[pid].b[id]; lsWrite(L); } },
     async getBConf(){ return L.bconf || {}; }, async setBConf(d){ L.bconf = d; lsWrite(L); },
+    async getKontakte(){ return L.kontakte || null; }, async setKontakte(d){ L.kontakte = d; lsWrite(L); },
     async getEntry(pid,k){ const x = L.projects[pid]?.e?.[k]; return x ? JSON.parse(JSON.stringify(x)) : null; },
     async setEntry(pid,k,d){ L.projects[pid] = L.projects[pid] || {s:{},e:{}}; L.projects[pid].e[k] = d; lsWrite(L); },
     async setProject(pid,d){ L.projects[pid] = L.projects[pid] || {s:{},e:{}}; L.projects[pid].s = d; lsWrite(L); pcb && pcb(map()); },
@@ -3999,6 +4002,85 @@ async function persistProt(id, pid=activeId){
   const ok = await queue('pr'+pid+id, ()=>store.setProtokoll(pid, id, copy));
   pdirty.delete(id); ptouched.set(id, Date.now()); markDone('P'+id, ok); return ok;
 }
+/* ---------- Adressbuch: Teilnehmer und Verteiler werden gemerkt und lassen sich wieder einfügen ---------- */
+let kontakte = [], kontakteGeladen = false, kontakteErstmals = false, kTimer = null, kSuche = '';
+const kNorm = x => String(x||'').trim().replace(/\s+/g,' ');
+const kFind = name => { const n = kNorm(name).toLowerCase(); return n ? kontakte.find(k=>kNorm(k.name).toLowerCase()===n) : null; };
+function kontakteLaden(){
+  if(!store || !store.getKontakte) return;
+  store.getKontakte().then(d=>{ kontakteErstmals = !(d && Array.isArray(d.liste)); kontakte = (d && Array.isArray(d.liste)) ? d.liste : []; kontakteGeladen = true; kontakteListe(); }).catch(()=>{});
+}
+const kSpeichern = () => queue('kontakte', ()=>store.setKontakte({liste: cl(kontakte)}));
+function kontakteListe(){
+  let dl = document.getElementById('kNamen');
+  if(!dl){ dl = document.createElement('datalist'); dl.id = 'kNamen'; document.body.appendChild(dl); }
+  dl.innerHTML = kontakte.map(k=>`<option value="${esc(k.name)}">${esc([k.firma,k.funktion,k.email].filter(Boolean).join(' · '))}</option>`).join('');
+}
+function kontakteMerken(rows){
+  if(!kontakteGeladen || !canWrite) return; let neu = false;
+  rows.forEach(r=>{
+    const name = kNorm(r && r.name); if(name.length < 2) return;
+    const k = kFind(name);
+    if(!k){ kontakte.push({name, firma:kNorm(r.firma), funktion:kNorm(r.funktion), email:kNorm(r.email)}); neu = true; return; }
+    ['firma','funktion','email'].forEach(f=>{ const v = kNorm(r[f]); if(v && k[f]!==v){ k[f] = v; neu = true; } });
+  });
+  if(!neu) return;
+  kontakte.sort((a,b)=>String(a.name).localeCompare(String(b.name),'de'));
+  kontakteListe(); clearTimeout(kTimer); kTimer = setTimeout(kSpeichern, 800);
+}
+function kontaktePanel(ziel){
+  const d = prots.get(pcur); if(!d) return;
+  const T = TT(d), zielName = ziel==='verteiler' ? 'Verteiler' : T.part;
+  const da = new Set((ziel==='verteiler' ? vertRows(d) : (d.teilnehmer||[])).map(r=>kNorm(r.name).toLowerCase()).filter(Boolean));
+  const q = kSuche.toLowerCase();
+  const list = kontakte.map((k,i)=>[k,i]).filter(([k])=>!q || [k.name,k.firma,k.funktion,k.email].join(' ').toLowerCase().includes(q));
+  openPanel(`<h2>Adressbuch</h2>
+    <p class="hint" style="margin:0 0 10px">Alle Namen, die Sie bei ${esc(T.part)} oder Verteiler eintragen, werden hier automatisch gespeichert. Häkchen setzen und einfügen, dann müssen Sie nichts neu eintippen.</p>
+    ${kontakte.length > 6 ? `<input type="search" id="kSuche" placeholder="Suchen: Name, Firma, E-Mail …" value="${esc(kSuche)}" style="margin:0 0 10px">` : ''}
+    ${kontakte.length ? `<div class="scroll" style="max-height:52vh;overflow:auto"><table class="pers"><tbody>${list.map(([k,i])=>`<tr>
+      <td style="width:28px"><input type="checkbox" data-kwahl="${i}" ${da.has(kNorm(k.name).toLowerCase())?'disabled':''} style="width:auto" aria-label="${esc(k.name)} auswählen"></td>
+      <td><b>${esc(k.name)}</b>${da.has(kNorm(k.name).toLowerCase())?' <small class="hint">(schon eingetragen)</small>':''}<br><small>${esc([k.firma,k.funktion].filter(Boolean).join(' · '))}</small>${k.email?`<br><small>${esc(k.email)}</small>`:''}</td>
+      <td style="width:36px"><button class="x" type="button" data-kweg="${i}" aria-label="${esc(k.name)} aus dem Adressbuch löschen" ${canWrite?'':'disabled'}>🗑</button></td></tr>`).join('') || '<tr><td>Nichts gefunden.</td></tr>'}</tbody></table></div>`
+      : `<p>Noch keine Adressen gespeichert. Tragen Sie einmal Namen bei ${esc(T.part)} oder Verteiler ein, dann stehen sie beim nächsten Protokoll hier zur Auswahl.</p>`}
+    <div class="prow" style="margin-top:12px">${kontakte.length ? `<button class="btn primary" data-kein="${ziel}" ${canWrite?'':'disabled'}>Als ${esc(zielName)} einfügen</button>` : ''}<button class="btn" data-closepanel="1">Schließen</button></div>`, true);
+  const su = $('#kSuche'); if(su){ su.addEventListener('input', ()=>{ kSuche = su.value; const pos = su.selectionStart; kontaktePanel(ziel); const n = $('#kSuche'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } }); }
+}
+document.addEventListener('click', ev=>{
+  const t = ev.target.closest('button'); if(!t) return;
+  if(t.dataset.kbuch){ kSuche = ''; return kontaktePanel(t.dataset.kbuch); }
+  if(t.dataset.kweg!==undefined && canWrite){ const k = kontakte[+t.dataset.kweg]; if(!k) return; kontakte.splice(+t.dataset.kweg,1); kontakteListe(); kSpeichern(); toast(k.name+' aus dem Adressbuch gelöscht'); const z = $('[data-kein]'); return kontaktePanel(z ? z.dataset.kein : 'teilnehmer'); }
+  if(t.dataset.kein && canWrite){
+    const d = prots.get(pcur); if(!d) return;
+    const wahl = [...document.querySelectorAll('#panel [data-kwahl]:checked')].map(c=>kontakte[+c.dataset.kwahl]).filter(Boolean);
+    if(!wahl.length){ toast('Bitte mindestens einen Namen ankreuzen'); return; }
+    if(t.dataset.kein==='verteiler'){
+      d.verteiler = cl(vertRows(d)).filter(r=>kNorm(r.name)||kNorm(r.firma)||kNorm(r.email));
+      wahl.forEach(k=>d.verteiler.push({name:k.name, firma:k.firma||'', email:k.email||''}));
+    } else {
+      d.teilnehmer = (d.teilnehmer||[]).filter(r=>kNorm(r.name)||kNorm(r.firma)||kNorm(r.funktion));
+      wahl.forEach(k=>d.teilnehmer.push({name:k.name, firma:k.firma||'', funktion:k.funktion||''}));
+    }
+    scheduleProt(pcur); closePanel(); renderProt(); toast(wahl.length+(wahl.length===1?' Eintrag':' Einträge')+' eingefügt'); return;
+  }
+});
+// Bekannten Namen eintippen oder aus der Liste wählen: Firma, Funktion und E-Mail werden ergänzt
+document.addEventListener('input', ev=>{
+  const el = ev.target; if(!el.dataset || (el.dataset.pt!=='name' && el.dataset.pv!=='name')) return;
+  const d = prots.get(pcur); if(!d || !canWrite) return;
+  const k = kFind(el.value); if(!k) return;
+  const tr = el.closest('tr'), n = +tr.dataset.r, pv = !!el.dataset.pv;
+  const row = pv ? (Array.isArray(d.verteiler) ? d.verteiler[n] : null) : (d.teilnehmer||[])[n]; if(!row) return;
+  let ch = false;
+  (pv ? ['firma','email'] : ['firma','funktion']).forEach(f=>{ if(!kNorm(row[f]) && k[f]){ row[f] = k[f]; const inp = tr.querySelector(`[data-${pv?'pv':'pt'}="${f}"]`); if(inp) inp.value = k[f]; ch = true; } });
+  if(ch) scheduleProt(pcur);
+});
+// Beim Verlassen eines Feldes merken (ganze Namen, keine halb getippten)
+document.addEventListener('change', ev=>{
+  const el = ev.target; if(!el.dataset || (!el.dataset.pt && !el.dataset.pv)) return;
+  const d = prots.get(pcur); if(!d) return; const tr = el.closest('tr'); if(!tr) return;
+  const row = el.dataset.pv ? vertRows(d)[+tr.dataset.r] : (d.teilnehmer||[])[+tr.dataset.r];
+  if(row) kontakteMerken([row]);
+});
 function onProts(docs, pid){
   if(pid !== activeId) return;
   const local = prots; prots = new Map(docs.filter(([k])=>!pgone.has(k))); const now = Date.now();
@@ -4027,6 +4109,7 @@ function renderProt(){
     return;
   }
   const p = prots.get(pcur); const ro = canWrite ? '' : 'disabled'; const T = TT(p);
+  if(kontakteGeladen && kontakteErstmals && canWrite){ kontakteErstmals = false; const alle = [...prots.values()]; kontakteMerken(alle.flatMap(x=>(x.teilnehmer||[]).concat(vertRows(x)))); if(!kontakte.length) kSpeichern(); }
   const oldPh = m.querySelector('#pphotos');
   const f = (k,label,cls='',ph='',type='text') => `<div class="${cls}"><label for="pf_${k}">${label}</label><input type="${type}" id="pf_${k}" data-pf="${k}" value="${esc(p[k])}" placeholder="${esc(ph)}" ${ro}></div>`;
   const sb = kind => `<button type="button" class="sigbox" data-psig="${kind}" ${canWrite?'':'disabled'} aria-label="Unterschrift">${p.sig?.[kind] ? `<img alt="Unterschrift" src="${esc(p.sig[kind])}">` : '<span>Zum Unterschreiben antippen</span>'}</button>`;
@@ -4043,11 +4126,11 @@ function renderProt(){
     </div></div>
     <div class="sec"><h2>${esc(T.part)}</h2>
       <div class="scroll"><table class="pers"><thead><tr><th>Name</th><th>Firma</th><th>Funktion</th><th></th></tr></thead><tbody>${(p.teilnehmer||[]).map((r,n)=>`<tr data-r="${n}">
-        <td><input class="firma" type="text" data-pt="name" value="${esc(r.name)}" aria-label="Name" autocomplete="off" ${ro}></td>
+        <td><input class="firma" type="text" data-pt="name" value="${esc(r.name)}" aria-label="Name" autocomplete="off" list="kNamen" ${ro}></td>
         <td><input class="firma" type="text" data-pt="firma" value="${esc(r.firma)}" aria-label="Firma" ${ro}></td>
         <td><input class="bem" type="text" data-pt="funktion" value="${esc(r.funktion)}" aria-label="Funktion" ${ro}></td>
         <td><button class="x" type="button" data-pdel="${n}" aria-label="Eintrag entfernen" ${ro}>×</button></td></tr>`).join('')}</tbody></table></div>
-      <div class="sumrow"><button class="btn small" id="pAddRow" ${ro}>${esc(T.addPart)}</button></div>
+      <div class="sumrow"><button class="btn small" id="pAddRow" ${ro}>${esc(T.addPart)}</button> <button class="btn small" data-kbuch="teilnehmer" ${ro}>📇 Aus Adressbuch</button></div>
     </div>
     <div class="sec"><h2>${esc(T.text)}</h2>
       <textarea id="p_besprochen" data-pf="besprochen" lang="de" autocapitalize="sentences" style="min-height:220px" ${ro} placeholder="${esc(T.textPh)}">${esc(p.besprochen)}</textarea>
@@ -4055,12 +4138,12 @@ function renderProt(){
     ${T.text2 ? `<div class="sec"><h2>${esc(T.text2)}</h2><textarea id="p_hinweise" data-pf="hinweise" lang="de" autocapitalize="sentences" style="min-height:120px" ${ro} placeholder="${esc(T.text2Ph)}">${esc(p.hinweise)}</textarea><div class="dictrow"><button class="btn small" type="button" data-dictate="p_hinweise" ${ro}>Diktieren</button></div></div>` : ''}
     <div class="sec"><h2>Verteiler</h2>
       <div class="scroll"><table class="pers"><thead><tr><th>Name</th><th>Firma</th><th>E-Mail</th><th></th></tr></thead><tbody>${vertRows(p).map((r,n)=>`<tr data-r="${n}">
-        <td><input class="firma" type="text" data-pv="name" value="${esc(r.name)}" aria-label="Name" autocomplete="off" ${ro}></td>
+        <td><input class="firma" type="text" data-pv="name" value="${esc(r.name)}" aria-label="Name" autocomplete="off" list="kNamen" ${ro}></td>
         <td><input class="firma" type="text" data-pv="firma" value="${esc(r.firma)}" aria-label="Firma" ${ro}></td>
         <td><input class="bem" type="email" inputmode="email" autocapitalize="none" data-pv="email" value="${esc(r.email)}" aria-label="E-Mail" placeholder="name@firma.de" ${ro}></td>
         <td><button class="x" type="button" data-pvdel="${n}" aria-label="Eintrag entfernen" ${ro}>×</button></td></tr>`).join('')}</tbody></table></div>
-      <div class="sumrow"><button class="btn small" id="pAddVert" ${ro}>+ Verteiler</button></div>
-      <p class="hint" style="margin:6px 0 0">Beim Versenden per E-Mail geht das Protokoll automatisch auch an alle Verteiler mit E-Mail-Adresse. Im Ausdruck erscheint der Verteiler nur bei vorhandenen Einträgen. Neue Protokolle übernehmen den Verteiler des vorigen.</p></div>
+      <div class="sumrow"><button class="btn small" id="pAddVert" ${ro}>+ Verteiler</button> <button class="btn small" data-kbuch="verteiler" ${ro}>📇 Aus Adressbuch</button></div>
+      <p class="hint" style="margin:6px 0 0">Beim Versenden per E-Mail geht das Protokoll automatisch auch an alle Verteiler mit E-Mail-Adresse. Im Ausdruck erscheint der Verteiler nur bei vorhandenen Einträgen. Neue Protokolle übernehmen den Verteiler des vorigen. Alle Namen und Adressen landen automatisch im Adressbuch.</p></div>
     <div class="sec"><h2>Fotos</h2>
       <div class="photos" id="pphotos" data-sig="${esc(p.id)}|${(p.photos||[]).map(x=>x.id||x.fid).join(',')}">${(p.photos||[]).map((x,n)=>`<div class="ph"><img decoding="async" alt="Foto ${n+1}" ${x.fid?`data-fid="${x.fid}"`:''} src="${esc(photoSrc(x))}"><button type="button" data-pdelph="${n}" aria-label="Foto entfernen">×</button></div>`).join('')}</div>
       ${ro?'<span class="btn" aria-disabled="true">Fotos hinzufügen</span>':'<label class="btn" for="pfile" style="cursor:pointer">Fotos hinzufügen</label>'}
@@ -5167,7 +5250,7 @@ function onTodos(docs){
 }
 const tgone = new Set();
 function updateTodoBadge(){ const b = document.querySelector('#rubs [data-rub=todo]'); if(!b) return; const n = todoDueCount(); b.textContent = 'Aufgaben' + (n ? `  ·  ${n} fällig` : ''); }
-const TRL=[['sq','Shqip','Albanisch'],['ro','Română','Rumänisch'],['tr','Türkçe','Türkisch'],['pl','Polski','Polnisch'],['en','English','Englisch'],['el','Ελληνικά','Griechisch'],['bg','Български','Bulgarisch'],['es','Español','Spanisch']];
+const TRL = window.SPRACHEN ? Object.keys(SPRACHEN).filter(c=>c!=='de').map(c=>[c, SPRACHEN[c].nativ, SPRACHEN[c].de||SPRACHEN[c].nativ]) : [['sq','Shqip','Albanisch'],['ro','Română','Rumänisch'],['tr','Türkçe','Türkisch'],['pl','Polski','Polnisch'],['en','English','Englisch'],['el','Ελληνικά','Griechisch'],['bg','Български','Bulgarisch'],['es','Español','Spanisch']];
 function trUrl(tl,text){ let x=String(text||''); while(x.length>20 && encodeURIComponent(x).length>3800) x=x.slice(0,Math.floor(x.length*.9)); return 'https://translate.google.com/?sl=auto&tl='+tl+'&op=translate&text='+encodeURIComponent(x); }
 const trSel = {};
 const schedT = d => { try{ if(typeof infos!=='undefined' && d && infos.get(d.id)===d) return scheduleInfo(d.id); }catch(_){} return scheduleTodo(d.id); };
@@ -5223,6 +5306,7 @@ function trImgs(label, text, wMm, ptSize){
 }
 async function trText(code,text){
   const nm = (TRL.find(x=>x[0]===code)||[])[2]||code;
+  if(window.__LOKAL && window.I18N && I18N.uebersetzen){ const r = await I18N.uebersetzen([String(text||'')], code); if(r && r[0]) return String(r[0]).trim(); throw {code:'trans_fail'}; }
   const smp = await Promise.race([claude.use('sample'), new Promise(r=>setTimeout(()=>r(null),10000))]);
   if(!smp) throw {code:'no_sample'};
   let out = '';
@@ -6471,9 +6555,10 @@ async function start(){
   store.listenProjects(onProjects);
   unsubBelege = store.listenBelege(docs=>onBelege(docs));
   unsubTodos = store.listenTodos(docs=>onTodos(docs)); unsubOrders = store.listenOrders(docs=>onOrders(docs)); unsubInfos = store.listenInfos(docs=>onInfos(docs)); blListen(); bkInit();
+  kontakteLaden();
   store.getBConf().then(c=>{ bconf = c || {}; if(tab==='todo' && !tcur && !document.querySelector('#main :focus')) renderTodos(); if(tab==='order' && !ocur && !document.querySelector('#main :focus')) renderOrders(); }).catch(()=>{});
 }
-if(window.claude && claude.use) start(); else { store = localStore(); render(); store.listenProjects(onProjects); unsubBelege = store.listenBelege(docs=>onBelege(docs)); unsubTodos = store.listenTodos(docs=>onTodos(docs)); unsubOrders = store.listenOrders(docs=>onOrders(docs)); unsubInfos = store.listenInfos(docs=>onInfos(docs)); store.getBConf().then(c=>{ bconf = c || {}; }); }
+if(window.claude && claude.use) start(); else { store = localStore(); render(); store.listenProjects(onProjects); unsubBelege = store.listenBelege(docs=>onBelege(docs)); unsubTodos = store.listenTodos(docs=>onTodos(docs)); unsubOrders = store.listenOrders(docs=>onOrders(docs)); unsubInfos = store.listenInfos(docs=>onInfos(docs)); store.getBConf().then(c=>{ bconf = c || {}; }); kontakteLaden(); }
 })();
 </script>
 

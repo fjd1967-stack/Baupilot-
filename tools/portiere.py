@@ -23,7 +23,7 @@ ers('<body>', '<body>\n<script src="claude-shim.js"></script>\n<script src="bau-
 # Spracheingabe in der Sprache des Nutzers
 ers("r.lang = 'de-DE';", "r.lang = (window.I18N&&I18N.sr)||'de-DE';", 'srlang', soll=1)
 # App-Adresse
-ers("const APP_URL = 'https://claude.ai/artifact/DnKQtsFhyThiPab2mngM5q';", "const APP_URL = location.origin + '/bau.html';", 'appurl', soll=1)
+ers("const APP_URL = 'https://claude.ai/artifact/DnKQtsFhyThiPab2mngM5q';", "const APP_URL = new URL('bau.html', location.href).href;", 'appurl', soll=1)
 # Firmendaten aus dem Konto statt fest verdrahtet
 ers("const FI={name:'AWR Abbruch GmbH',strasse:'Am guten Mann 1',ort:'56218 Mülheim-Kärlich',tel:'0 26 30 / 96 26-0'};", "const FI={name:__F.name,strasse:__F.strasse,ort:(__F.plz+' '+__F.ort).trim(),tel:__F.tel};", 'FI', soll=1)
 ers("name:'AWR Abbruch GmbH', strasse:'Am guten Mann 1', ort:'56218 Mülheim-Kärlich',\n  tel:'0 26 30 / 96 26-0', fax:'0 26 30 / 96 26 26'", "name:__F.name, strasse:__F.strasse, ort:(__F.plz+' '+__F.ort).trim(),\n  tel:__F.tel, fax:__F.fax", 'FIRMA', soll=1)

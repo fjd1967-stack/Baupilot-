@@ -10,6 +10,7 @@
   function sync(p) { try { var x = new XMLHttpRequest(); x.open('GET', p, false); x.send(); if (x.status === 401) { location.replace('login.html'); return null; } if (x.status === 200) { try { return JSON.parse(x.responseText); } catch (e) { KEIN_SERVER = true; return null; } } if (x.status === 404 || x.status === 405 || x.status === 0) KEIN_SERVER = true; return null; } catch (e) { KEIN_SERVER = true; return null; } }
   var ME = sync('/api/me');
   var LOKAL = !ME && KEIN_SERVER, PROFIL = null;
+  window.__LOKAL = LOKAL; // ohne Server: Sprache und Übersetzung laufen direkt im Browser (i18n.js)
   var ALLE = ['aufgaben', 'belege', 'information', 'arbeitseinteilung', 'fotos', 'bautagebuch', 'rapporte', 'aufmass', 'dokumente', 'lv', 'nachtraege', 'bauzeitenplan', 'anfragen', 'sicherung', 'teamuebersicht'];
   if (LOKAL) {
     try { PROFIL = JSON.parse(localStorage.getItem('bp_profil') || 'null'); } catch (e) { PROFIL = null; }
