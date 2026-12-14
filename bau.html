@@ -3233,7 +3233,11 @@ const vd2 = n => (Math.round(n*100)/100).toFixed(2).replace('.',',').replace(/\B
 function vdUnter(doc, txt, x, y){ doc.text(txt, x, y); const w = doc.getTextWidth(txt); doc.setLineWidth(.2); doc.line(x, y+.8, x+w, y+.8); }
 
 // Rahmen Aufmaß-Blatt: Kopf mit Auftraggeber/Baustelle/Leistung/Nr./Datum, Fuß mit Bestätigung und Unterschriften
+/* Vordruck-Bilder auch für die Druckvorschau (Canvas) bereitstellen */
+let vdGeladen = null;
+const vdVorladen = () => vdGeladen || (vdGeladen = Promise.all(Object.values(VD_IMG).map(d=>imgEls.has(d) ? 0 : new Promise(r=>{ const el = new Image(); el.onload = ()=>{ imgEls.set(d, el); r(); }; el.onerror = r; el.src = d; }))));
 async function amRahmen(doc, t){
+  await vdVorladen();
   const awr = VD_AWR(), one = (v,w) => doc.splitTextToSize(String(v||''), w);
   if(awr){ try{ doc.addImage(VD_IMG.amKopf, 'JPEG', VD_AM.kx, VD_AM.ky, VD_AM.kw, VD_AM.kh); doc.addImage(VD_IMG.amFuss, 'JPEG', VD_AM.fx, VD_AM.fy, VD_AM.fw, VD_AM.fh); }catch(e){ console.error(e); } }
   else {
@@ -3274,7 +3278,7 @@ function amZeile(r, k){
   else if(T.k==='masse') f = vd2(n)+' Stk x '+vd2(v('a'))+' m³ x '+vd2(v('b'))+' t/m³';
   else if(AM_PROD.includes(T.k)){ const vals = T.k==='quad' ? [v('a'),v('a')] : T.k==='wuer' ? [v('a'),v('a'),v('a')] : T.use.split('').map(v); f = [vd2(n)+' Stk'].concat(vals.map(x=>vd2(x)+' m')).join(' x '); }
   else f = vd2(n)+' Stk x ('+T.fm+' mit '+T.use.split('').map(x=>amLab(T.k)[x]+' '+vd2(v(x))+' m').join('; ')+')';
-  return {txt:(r.neg?'abzgl. ':'')+'M'+k+' = '+f, wert:(r.neg?'-':'')+vd3(Math.abs(c.v))+' '+c.u, v:c.v, u:c.u};
+  return {txt:(r.neg?'abzgl. ':'')+'M'+k+' = '+f, wert:(r.neg?'-':'')+vd2(Math.abs(c.v))+' '+c.u, v:c.v, u:c.u};
 }
 async function drawAm(doc, id){
   valBold(doc); const d = dk.get(id); if(!d || !d.tln) return; const t = d.tln;
@@ -3309,10 +3313,10 @@ async function drawAm(doc, id){
         y += zl.length*4.3 + 3.2; gSum.set(z.u, (gSum.get(z.u)||0) + z.v); summen.set(z.u, (summen.get(z.u)||0) + z.v); }
     }
     if(gAnz > 1){ for(const [u,v] of gSum){ await platz(9); doc.setLineWidth(.25); doc.line(L+8, y-1.5, R, y-1.5); doc.setFont('helvetica','bold'); doc.setFontSize(9.5);
-      doc.text(doc.splitTextToSize('Gesamt Pos. '+(g.pos||''), 118)[0], L+12, y+2.5); doc.text('=', 148, y+2.5); doc.text(vd3(v)+' '+u, R, y+2.5, {align:'right'}); doc.line(L+8, y+4.3, R, y+4.3); y += 9; } }
+      doc.text(doc.splitTextToSize('Gesamt Pos. '+(g.pos||''), 118)[0], L+12, y+2.5); doc.text('=', 148, y+2.5); doc.text(vd2(v)+' '+u, R, y+2.5, {align:'right'}); doc.line(L+8, y+4.3, R, y+4.3); y += 9; } }
     y += 3;
   }
-  if(gruppen.length > 1 && summen.size){ for(const [u,v] of summen){ await platz(9); doc.setLineWidth(.4); doc.line(L+8, y-1.5, R, y-1.5); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text('Summe Aufmaß-Blatt', L+12, y+2.5); doc.text('=', 148, y+2.5); doc.text(vd3(v)+' '+u, R, y+2.5, {align:'right'}); y += 8; } }
+  if(gruppen.length > 1 && summen.size){ for(const [u,v] of summen){ await platz(9); doc.setLineWidth(.4); doc.line(L+8, y-1.5, R, y-1.5); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text('Summe Aufmaß-Blatt', L+12, y+2.5); doc.text('=', 148, y+2.5); doc.text(vd2(v)+' '+u, R, y+2.5, {align:'right'}); y += 8; } }
   // Fotos wie im Original auf dem Blatt, sonst auf Folgeseiten mit demselben Vordruck
   const pics = (d.dateien||[]).filter(x=>x.typ!=='pdf' && dkSrc(x));
   if(pics.length){ y += 3; const cw = (W-6)/2, chMax = 62; let spalte = 0, zeileH = 0;
@@ -3329,6 +3333,7 @@ async function drawAm(doc, id){
 // Tagelohnnachweis nach AWR-Original: von | bis | Art der Leistung, 17 Zeilen je Seite
 const TL = {x0:28.4, x1:56.6, x2:83.4, x3:189.8, kTop:53.3, kR1:65.3, kR2:76.9, kBot:88.9, gTop:93.7, gHead:101.1, rh:7.98, n:17, fTop:239.2, fMid:252.8, fBot:266.7, fX:109.2};
 async function tlRahmen(doc, t, seite, seiten){
+  await vdVorladen();
   const OR = [245,170,60], BG = [250,234,210], one = (v,w) => doc.splitTextToSize(String(v||''), w);
   doc.setLineWidth(.3); doc.setDrawColor(60); doc.setTextColor(20);
   if(VD_AWR()){ try{ doc.addImage(VD_IMG.tlKopf, 'JPEG', 0, 0, 1234*VD_K, 277*VD_K); }catch(e){ console.error(e); } } else { vdBand(doc, 30); vdFirmKopf(doc, 38); }
