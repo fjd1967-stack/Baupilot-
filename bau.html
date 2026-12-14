@@ -1805,9 +1805,10 @@ async function restoreData(all, zip, msg){
     const jobs = [];
     const top = (col, arr) => (arr||[]).forEach(x=>jobs.push({path:col+'/'+x.id, data:x.data}));
     (all.projekte||[]).forEach(p=>{ jobs.push({path:'projekte/'+p.id, data:p.data});
-      for(const c of ['entries','wetter','protokolle','belege','dokumente','anfragen','vergleiche','lv','fotos']) (p[c]||[]).forEach(x=>jobs.push({path:`projekte/${p.id}/${c}/${x.id}`, data:x.data})); });
+      for(const c of ['entries','wetter','protokolle','belege','dokumente','anfragen','vergleiche','lv','nt','fotos']) (p[c]||[]).forEach(x=>jobs.push({path:`projekte/${p.id}/${c}/${x.id}`, data:x.data})); });
     top('bltodo',all.bltodo); top('todos',all.todos); top('bestellungen',all.bestellungen); top('infos',all.infos); top('belege',all.belege); top('papierkorb',all.papierkorb); top('archiv',all.archiv);
     if(all.config && Object.keys(all.config).length) jobs.push({path:'config/belege', data:all.config});
+    (all.cfgDocs||[]).forEach(x=>{ if(x && x.id && !['belege','backup','offsite'].includes(x.id)) jobs.push({path:'config/'+x.id, data:x.data}); });
     const when = all.meta.exportiert ? new Date(all.meta.exportiert).toLocaleString('de-DE') : '?';
     if(!confirm(`Sicherung vom ${when}\n${jobs.length} Einträge${all.meta.bilder?', '+all.meta.bilder+' Bilder':''}.\n\nJetzt wiederherstellen? Es wird nichts gelöscht; gleiche Einträge werden mit dem Stand der Sicherung überschrieben.`)) return msg('Abgebrochen.');
     const ass = (typeof assets!=='undefined' && assets) ? assets : null; let nUp = 0, nMiss = 0;
@@ -1847,13 +1848,14 @@ async function offsiteDrive(jsonStr, day){
 }
 let archProjects = new Map(), lastZipName = '', isAdmin = true;
 const needAdmin = () => { if(isAdmin) return false; toast('Das darf nur der Chef (Inhaber / Bearbeiter der App).', 4500); return true; };
-const SAVE_COLS = ['entries','wetter','protokolle','belege','dokumente','anfragen','vergleiche','lv','fotos'];
+const SAVE_COLS = ['entries','wetter','protokolle','belege','dokumente','anfragen','vergleiche','lv','nt','fotos'];
 async function collectData(){
   const grab = async p => (await db.collection(p).get()).docs.map(d=>({id:d.id, data:cl(d.data())}));
   const all = {projekte:[]}; let n = 0;
   for(const p of await grab('projekte')){ const pr = {id:p.id, data:p.data}; n++; for(const c of SAVE_COLS){ pr[c] = await grab(`projekte/${p.id}/${c}`); n += pr[c].length; } all.projekte.push(pr); }
   for(const c of ['bltodo','todos','bestellungen','infos','belege','papierkorb','archiv']){ all[c] = await grab(c); n += all[c].length; }
   const cfg = await db.doc('config/belege').get(); all.config = cfg.exists ? cfg.data() : {};
+  all.cfgDocs = (await grab('config')).filter(x=>!['backup','offsite'].includes(x.id));
   all.meta = {app:'STEMMWERK', art:'automatisch', exportiert:new Date().toISOString(), eintraege:n};
   return all;
 }
@@ -2010,7 +2012,7 @@ async function exportAll(only){
       if(only && p.id!==only) continue;
       msg('Lese: '+(p.data.baustelle||p.id)+' …');
       const pr = {id:p.id, data:p.data};
-      for(const c of ['entries','wetter','protokolle','belege','dokumente','anfragen','vergleiche','lv']){ pr[c] = await grab(`projekte/${p.id}/${c}`); }
+      for(const c of ['entries','wetter','protokolle','belege','dokumente','anfragen','vergleiche','lv','nt']){ pr[c] = await grab(`projekte/${p.id}/${c}`); }
       const fotos = await grab(`projekte/${p.id}/fotos`); pr.fotos = [];
       for(const f of fotos){
         const d = {...f.data}; const b = b64(d.data);
@@ -2024,6 +2026,7 @@ async function exportAll(only){
     const fp = a => only ? a.filter(x=>x.data && x.data.projId===only) : a; all.bltodo = fp(await grab('bltodo')); all.todos = fp(await grab('todos')); all.bestellungen = fp(await grab('bestellungen')); all.infos = fp(await grab('infos')); all.belege = only ? [] : await grab('belege'); all.papierkorb = only ? [] : await grab('papierkorb'); all.archiv = only ? [] : await grab('archiv');
     await walk(all.belege, 'beleg');
     const cfg = await db.doc('config/belege').get(); all.config = (!only && cfg.exists) ? cfg.data() : {};
+    all.cfgDocs = only ? [] : (await grab('config')).filter(x=>!['backup','offsite'].includes(x.id));
     all.meta = {app:'STEMMWERK', projekt: only||'', exportiert:new Date().toISOString(), bilder:nPh, bilderNichtGeladen:nFail};
     zip.file('daten.json', JSON.stringify(all, null, 1));
     zip.file('LIESMICH.txt', 'STEMMWERK – Datensicherung vom '+new Date().toLocaleString('de-DE')+'\n\ndaten.json enthält alle Datensätze (Baustellen, Bautagebuch, Wetter, Protokolle, Aufgaben, Belege, Einstellungen).\nFotos liegen in den Ordnern fotos/ und bilder/; Aufgaben-Bilder sind direkt in daten.json eingebettet.\n');
