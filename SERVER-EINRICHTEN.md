@@ -3,6 +3,8 @@
 Diese Datei ist das „Gedächtnis“ für den Server: was gebaut ist, was Frank tun muss, was danach passiert.
 
 ## Aktueller Stand (14.12.2026)
+- **Sofort-Lösung ohne Server:** Die Claude-App „STEMMWERK“ (früher BauPilot, https://claude.ai/artifact/DnKQtsFhyThiPab2mngM5q) hat jetzt den kompletten STEMMWERK-Stand (`tools/artifact-quelle.html`). Daten liegen im Claude-Konto und sind auf iPhone und Windows-Rechner gleich. Neue Fassungen dort mit `publish_files` (index.html = tools/artifact-quelle.html) einspielen.
+- Getrennte Zugänge für Kollegen gibt es erst mit dem eigenen Server (Hetzner).
 - Alles programmiert, getestet und auf `main`. Server-Anlage per `tools/hetzner-server.py` vorbereitet.
 - **Wartet auf:** gültigen Hetzner-API-Token (Projekt „STEMMWERK“, Lesen & Schreiben) im sicheren Eingabefeld für `api.hetzner.cloud`. Der bisher gespeicherte Wert wird von Hetzner abgelehnt (401).
 - Danach: `python3 tools/hetzner-server.py anlegen cx22 nbg1` → `warten` → Frank den ersten Anmelde-Link geben → Umzug der Daten (ZIP aus alter App) begleiten.
