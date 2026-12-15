@@ -86,14 +86,23 @@
           }).join('') + '</div>' : '') +
           '<label for="waText">Nachricht dazu <small>(optional)</small></label><textarea id="waText" style="min-height:70px">' + esc(text) + '</textarea>' +
           '<div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">' +
-          (teilen ? '<button class="btn primary" type="button" id="waTeilen" style="background:#25D366;color:#073b1a;border-color:#25D366;font-weight:700;padding:14px">1. Weg: PDF direkt an WhatsApp geben (Gruppe wählen)</button>' +
-            '<span class="hint" style="margin:-4px 0 0">Windows öffnet „Teilen“ → <b>WhatsApp</b> antippen → Gruppe(n) auswählen → Senden.</span>' : '') +
-          '<button class="btn' + (teilen ? '' : ' primary') + '" type="button" id="waGo" style="padding:14px' + (teilen ? '' : ';background:#25D366;color:#073b1a;border-color:#25D366;font-weight:700') + '">' + (teilen ? '2. Weg: ' : '') + 'PDF speichern und WhatsApp öffnen</button>' +
-          '<span class="hint" style="margin:-4px 0 0">PDF landet in „Downloads“. In WhatsApp die Gruppe öffnen und das PDF aus der Download-Leiste des Browsers in den Chat ziehen (oder 📎 → Dokument → Downloads).</span>' +
+          '<button class="btn primary" type="button" id="waGo" style="padding:14px;background:#25D366;color:#073b1a;border-color:#25D366;font-weight:700">PDF speichern und WhatsApp öffnen</button>' +
+          '<span class="hint" style="margin:-4px 0 0">Dann in WhatsApp die <b>Gruppe</b> öffnen → <b>📎 (bzw. +) → Dokument</b> → im Ordner <b>„Downloads“</b> das PDF wählen → Senden. Oder das PDF aus der Download-Anzeige des Browsers (oben rechts) in den Chat ziehen.</span>' +
+          '<div id="waZiehen" style="display:none;border:2px dashed #25D366;border-radius:10px;padding:10px;background:#f2fbf5"><b>Oder direkt ziehen:</b> WhatsApp daneben öffnen und diese Kachel mit der Maus in den Gruppen-Chat ziehen:' +
+            pdfs.map(function (f, i) { return '<div draggable="true" data-wadrag="' + i + '" style="margin-top:8px;padding:10px;border:1px solid #9ad;border-radius:8px;background:#fff;cursor:grab">📄 ' + esc(f.name) + '</div>'; }).join('') + '</div>' +
+          (teilen ? '<button class="btn" type="button" id="waTeilen" style="padding:12px">Über Windows „Teilen“ (nur wenn WhatsApp dort angezeigt wird)</button>' : '') +
           '<button class="btn" type="button" id="waZu">✕ Schließen</button></div>' +
           '<p class="hint" id="waHint" style="margin:10px 0 0"></p>';
         var el = box, $ = function (s) { return el.querySelector(s); };
         var hint = function (h) { var e = $('#waHint'); if (e) e.innerHTML = h; };
+        var urls = pdfs.map(function (f) { try { return URL.createObjectURL(f); } catch (e) { return ''; } });
+        if (/Chrome|Edg\//.test(navigator.userAgent) && urls.every(Boolean)) $('#waZiehen').style.display = 'block';
+        el.addEventListener('dragstart', function (ev) {
+          var d = ev.target.closest && ev.target.closest('[data-wadrag]'); if (!d) return;
+          var f = pdfs[+d.dataset.wadrag]; ev.dataTransfer.effectAllowed = 'copy';
+          ev.dataTransfer.setData('DownloadURL', (f.type || 'application/pdf') + ':' + f.name.replace(/:/g, '_') + ':' + urls[+d.dataset.wadrag]);
+          ablegen([f], 'WhatsApp');
+        });
         el.addEventListener('click', function (ev) {
           var t = ev.target.closest('button'); if (!t) { if (ev.target === box) zu(false); return; }
           if (t.dataset.wasave !== undefined) { var f = pdfs[+t.dataset.wasave]; speichern(f).then(function () { hint('✓ ' + esc(f.name) + ' gespeichert (Downloads).'); ablegen([f], 'gespeichert'); }).catch(function () {}); return; }
