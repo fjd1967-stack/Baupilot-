@@ -1,0 +1,364 @@
+{
+ "projekt": "Uhland-Quartier Stuttgart, KST 26044",
+ "nr": 4,
+ "datum": "15.12.2026",
+ "zeitraum": "Dez 2026",
+ "pauschale_gesamt": 2971500,
+ "pauschale_hinweis": "Prozente aus 2026-12-15 Leistungsstandfestst AR04 - Pauschale (02 50%, 04 60%, 06 60%, 08 40%)",
+ "summe_vorher": 2129045.32,
+ "stundenlohn": [
+  {
+   "pos": "09.2",
+   "eintraege": [
+    {
+     "tln": 10,
+     "datum": "04.12.2026",
+     "text": "1,00 h Polier",
+     "formel": "1"
+    },
+    {
+     "tln": 11,
+     "datum": "09.12.2026",
+     "text": "2,00 h Polier",
+     "formel": "2"
+    },
+    {
+     "tln": 12,
+     "datum": "10.12.2026",
+     "text": "1,00 h Polier",
+     "formel": "1"
+    },
+    {
+     "tln": 13,
+     "datum": "03.12.2026",
+     "text": "3,00 h Polier",
+     "formel": "3"
+    },
+    {
+     "tln": 14,
+     "datum": "14.12.2026",
+     "text": "3,00 h Polier",
+     "formel": "3"
+    }
+   ]
+  },
+  {
+   "pos": "09.4",
+   "eintraege": [
+    {
+     "tln": 10,
+     "datum": "04.12.2026",
+     "text": "2 x 5,00 h Baufachw.",
+     "formel": "2*5"
+    },
+    {
+     "tln": 11,
+     "datum": "09.12.2026",
+     "text": "4 x 9,00 h Baufachw.",
+     "formel": "4*9"
+    },
+    {
+     "tln": 12,
+     "datum": "10.12.2026",
+     "text": "4 x 3,00 h Baufachw.",
+     "formel": "4*3"
+    },
+    {
+     "tln": 13,
+     "datum": "03.12.2026",
+     "text": "3,00 h Baufachw.",
+     "formel": "3"
+    },
+    {
+     "tln": 14,
+     "datum": "14.12.2026",
+     "text": "2 x 3,00 h Baufachw.",
+     "formel": "2*3"
+    }
+   ]
+  },
+  {
+   "pos": "09.5",
+   "eintraege": [
+    {
+     "tln": 13,
+     "datum": "03.12.2026",
+     "text": "1,00 h Bauleiter",
+     "formel": "1"
+    },
+    {
+     "tln": 14,
+     "datum": "14.12.2026",
+     "text": "1,00 h Bauleiter",
+     "formel": "1"
+    }
+   ]
+  },
+  {
+   "pos": "09.6",
+   "eintraege": [
+    {
+     "tln": 10,
+     "datum": "04.12.2026",
+     "text": "5,00 h E-Fuchsschwanz",
+     "formel": "5"
+    },
+    {
+     "tln": 14,
+     "datum": "14.12.2026",
+     "text": "1,00 h Betonrüttler",
+     "formel": "1"
+    }
+   ]
+  },
+  {
+   "pos": "09.9",
+   "eintraege": [
+    {
+     "tln": 13,
+     "datum": "03.12.2026",
+     "text": "3,00 h Mobilbagger",
+     "formel": "3"
+    }
+   ]
+  },
+  {
+   "pos": "09.10",
+   "eintraege": [
+    {
+     "tln": 14,
+     "datum": "14.12.2026",
+     "text": "Beton 16 m³ = Preis offen",
+     "formel": null
+    }
+   ]
+  }
+ ],
+ "nachtraege": [
+  {
+   "titel": "Nachtrag Nr. 03 - Unterbau für Treppentürme herstellen",
+   "info": "Angebot 06.11.26",
+   "summe_text": "Gesamtsumme  NA03 - Unterbau Treppentürme",
+   "positionen": [
+    {
+     "text": "Pos. NA 03-1: Bodenaushub/Verwertung Ber. Gerüsttreppenhäuser Innenhof",
+     "aufmass": "Aufmaß Blatt Nr. 1 v. 14.12.26 (M1-M4)",
+     "menge": 154.1,
+     "einheit": "m³",
+     "ep": 79.72,
+     "aufmass_rechts": "154,10 m³"
+    },
+    {
+     "text": "Pos. NA 03-2: Mineralische Tragschicht (KFT) liefern, einbauen, verdichten",
+     "aufmass": "Aufmaß Blatt Nr. 1 v. 14.12.26 (M5-M8)",
+     "menge": 246.58,
+     "einheit": "to",
+     "ep": 46.63,
+     "aufmass_rechts": "= 154,10 m³ x 1,60 to/m³ = 246,58 to"
+    }
+   ]
+  }
+ ],
+ "anlagen": [
+  {
+   "blatt": "Anlage 1 Aufmaß NA03",
+   "titel": "Anlage 1: Aufmaß Nachtrag 03 - Blatt Nr. 1 vom 14.12.2026 (mit Preisen)",
+   "gesamt_text": "Gesamtsumme Anlage 1 - Nachtrag 03",
+   "gruppen": [
+    {
+     "titel": "Pos. NA 03-1: Bodenaushub/Verwertung Ber. Gerüsttreppenhäuser Innenhof",
+     "summe_text": "Gesamt Pos. NA 03-1",
+     "menge": 154.1,
+     "einheit": "m³",
+     "ep": 79.72,
+     "zeilen": [
+      {
+       "text": "Treppenturm 2   M1 = 1,00 Stk x 6,10 m x 4,60 m x 0,80 m",
+       "menge": 22.45,
+       "einheit": "m³"
+      },
+      {
+       "text": "Treppenturm 2   M2 = 1,00 Stk x 10,50 m x 4,90 m x 0,80 m",
+       "menge": 41.16,
+       "einheit": "m³"
+      },
+      {
+       "text": "Treppenturm 3   M3 = 1,00 Stk x 5,60 m x 1,20 m x 0,80 m",
+       "menge": 5.38,
+       "einheit": "m³"
+      },
+      {
+       "text": "Treppenturm 3   M4 = 1,00 Stk x 14,00 m x 7,60 m x 0,80 m",
+       "menge": 85.12,
+       "einheit": "m³"
+      }
+     ]
+    },
+    {
+     "titel": "Pos. NA 03-2: Mineralische Tragschicht (KFT) liefern, einbauen, verdichten",
+     "summe_text": "Gesamt Pos. NA 03-2",
+     "menge": 246.58,
+     "einheit": "to",
+     "ep": 46.63,
+     "zeilen": [
+      {
+       "text": "M5 = 1,00 Stk x 22,45 m³ x 1,60 t/m³",
+       "menge": 35.92,
+       "einheit": "to"
+      },
+      {
+       "text": "M6 = 1,00 Stk x 41,16 m³ x 1,60 t/m³",
+       "menge": 65.86,
+       "einheit": "to"
+      },
+      {
+       "text": "M7 = 1,00 Stk x 5,38 m³ x 1,60 t/m³",
+       "menge": 8.61,
+       "einheit": "to"
+      },
+      {
+       "text": "M8 = 1,00 Stk x 85,12 m³ x 1,60 t/m³",
+       "menge": 136.19,
+       "einheit": "to"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "blatt": "Anlage 2 Stundenlohn",
+   "titel": "Anlage 2: Stundenlohnarbeiten Tagelohnnachweise Nr 10 - 14 (mit Preisen)",
+   "gesamt_text": "Gesamtsumme Anlage 2 - Stundenlohnarbeiten AR04",
+   "gruppen": [
+    {
+     "titel": "Tagelohnnachweis Nr 10 vom 04.12.2026  -  In Tiefgarage Ebene -01 Lüftungsrohre für Abstützung abgebaut",
+     "summe_text": "Summe  Tagelohnnachweis Nr 10",
+     "zeilen": [
+      {
+       "text": "09.2 Werkpolier   1 x 1,00 h",
+       "menge": 1,
+       "einheit": "h",
+       "ep": 64.5
+      },
+      {
+       "text": "09.4 Baufachwerker   2 x 5,00 h",
+       "menge": 10,
+       "einheit": "h",
+       "ep": 44.5
+      },
+      {
+       "text": "09.6 Kleingerät E-Fuchsschwanz   1 x 5,00 h",
+       "menge": 5,
+       "einheit": "h",
+       "ep": 10.5
+      }
+     ]
+    },
+    {
+     "titel": "Tagelohnnachweis Nr 11 vom 09.12.2026  -  BT 2 Ebene 5 - Aushub Handarbeit für Wärmepumpen Interimslösung",
+     "summe_text": "Summe  Tagelohnnachweis Nr 11",
+     "zeilen": [
+      {
+       "text": "09.2 Werkpolier   1 x 2,00 h",
+       "menge": 2,
+       "einheit": "h",
+       "ep": 64.5
+      },
+      {
+       "text": "09.4 Baufachwerker   4 x 9,00 h",
+       "menge": 36,
+       "einheit": "h",
+       "ep": 44.5
+      }
+     ]
+    },
+    {
+     "titel": "Tagelohnnachweis Nr 12 vom 10.12.2026  -  BT 2 Ebene 5 Aushub Handarbeit für Interimslösung Wärmepumpen",
+     "summe_text": "Summe  Tagelohnnachweis Nr 12",
+     "zeilen": [
+      {
+       "text": "09.2 Werkpolier   1 x 1,00 h",
+       "menge": 1,
+       "einheit": "h",
+       "ep": 64.5
+      },
+      {
+       "text": "09.4 Baufachwerker   4 x 3,00 h",
+       "menge": 12,
+       "einheit": "h",
+       "ep": 44.5
+      }
+     ]
+    },
+    {
+     "titel": "Tagelohnnachweis Nr 13 vom 03.12.2026  -  Treppenturm 3 Unterbau Hohlräume ausgehoben",
+     "summe_text": "Summe  Tagelohnnachweis Nr 13",
+     "zeilen": [
+      {
+       "text": "09.5 Baustellenleiter   1 x 1,00 h",
+       "menge": 1,
+       "einheit": "h",
+       "ep": 94.5
+      },
+      {
+       "text": "09.2 Werkpolier   1 x 3,00 h",
+       "menge": 3,
+       "einheit": "h",
+       "ep": 64.5
+      },
+      {
+       "text": "09.4 Baufachwerker   1 x 3,00 h",
+       "menge": 3,
+       "einheit": "h",
+       "ep": 44.5
+      },
+      {
+       "text": "09.9 Mobilbagger mit Bedienung   1 x 3,00 h",
+       "menge": 3,
+       "einheit": "h",
+       "ep": 119.5
+      }
+     ]
+    },
+    {
+     "titel": "Tagelohnnachweis Nr 14 vom 14.12.2026  -  Treppenturm Unterbau, Vertiefungen ausbetoniert",
+     "summe_text": "Summe  Tagelohnnachweis Nr 14",
+     "zeilen": [
+      {
+       "text": "09.5 Baustellenleiter   1 x 1,00 h",
+       "menge": 1,
+       "einheit": "h",
+       "ep": 94.5
+      },
+      {
+       "text": "09.2 Werkpolier   1 x 3,00 h",
+       "menge": 3,
+       "einheit": "h",
+       "ep": 64.5
+      },
+      {
+       "text": "09.4 Baufachwerker   2 x 3,00 h",
+       "menge": 6,
+       "einheit": "h",
+       "ep": 44.5
+      },
+      {
+       "text": "09.6 Kleingerät Betonrüttler   1 x 1,00 h",
+       "menge": 1,
+       "einheit": "h",
+       "ep": 10.5
+      },
+      {
+       "text": "09.10 Beton LS 19176596 + 19176600   2 x 8,00 m³",
+       "menge": 16,
+       "einheit": "m³",
+       "ep": null,
+       "ep_text": "Preis offen"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "breite_aufmass": 82
+}
