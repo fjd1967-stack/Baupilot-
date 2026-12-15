@@ -3266,7 +3266,7 @@ function renderTln(d){
       ${mat ? `<td><input type="text" data-tlr="einh" value="${esc(r.einh||'')}" placeholder="Stk, m², Eimer" aria-label="Einheit" ${ro}></td>` : `<td><input type="text" inputmode="decimal" data-tlr="std" value="${esc(r.std)}" placeholder="0,0" aria-label="Stunden" ${ro}></td>
       <td class="g" data-rg>${tlnRT(r) ? tlnF(tlnRT(r)) : ''}</td>`}
       <td class="d"><button class="x" type="button" data-tlrm="${n}" aria-label="Zeile entfernen" ${ro}>×</button></td></tr>`).join('')}</tbody></table>
-      <div class="sumrow"><button class="btn small" data-tladd="${kk}" type="button" ${ro}>+ Zeile</button>${mat?'':`<span class="hint" style="margin:0 0 0 10px">Summe: ${sub} h</span>`}</div></div>`; }).join('')}
+      <div class="sumrow"><button class="btn small" data-tladd="${kk}" type="button" ${ro}>+ Zeile</button>${mat?'':`<span class="hint" style="margin:0 0 0 10px">Summe: <b data-tlsum="${kk}">${sub}</b> h</span>`}</div></div>`; }).join('')}
     <div class="sec"><h2>Abschluss</h2><div class="grid2">${f('ortdatum','Ort / Datum','text','')}${f('anerkannt','Anerkannt (Name / Vermerk)','text','')}</div>
       <div class="sign" style="margin-top:12px">${sb('an','Auftragnehmer')}${sb('ag','Auftraggeber')}</div>
       <p class="hint">Feld antippen: mit dem Finger unterschreiben oder den Namen mit der Tastatur eintragen.</p></div>
@@ -3415,13 +3415,6 @@ async function tlRahmen(doc, t, seite, seiten){
   doc.setFont('helvetica','label'); doc.setFontSize(9.5); { const l = one(t.bauvorhaben, 66).slice(0,2); doc.text(l, 52.5, l.length>1 ? TL.kR1+4.4 : TL.kR2-2.4); }
   doc.setFontSize(10.5); doc.text(t.datum ? fmtDate(t.datum) : '', 145, TL.kR1+6.6);
   doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.text('KUNDE:', TL.x0+2, TL.kBot-1.8); doc.setFont('helvetica','label'); doc.setFontSize(9.5); doc.text(one(t.kunde, 140)[0]||'', 43, TL.kBot-4.6);
-  // Tabelle
-  doc.setFillColor(...OR); doc.rect(TL.x0, TL.gTop, TL.x3-TL.x0, TL.gHead-TL.gTop, 'F');
-  for(let i=0;i<TL.n;i++){ const yy = TL.gHead + i*TL.rh; if(i%2===1){ doc.setFillColor(...BG); doc.rect(TL.x0, yy, TL.x3-TL.x0, TL.rh, 'F'); } }
-  const gBot = TL.gHead + TL.n*TL.rh;
-  doc.rect(TL.x0, TL.gTop, TL.x3-TL.x0, gBot-TL.gTop); for(let i=0;i<=TL.n;i++){ const yy = TL.gHead + i*TL.rh; doc.line(TL.x0, yy, TL.x3, yy); }
-  doc.line(TL.x1, TL.gTop, TL.x1, gBot); doc.line(TL.x2, TL.gTop, TL.x2, gBot);
-  doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text('von', TL.x0+2, TL.gHead-2.2); doc.text('bis', TL.x1+2, TL.gHead-2.2); doc.text('Art der Leistung', TL.x2+2, TL.gHead-2.2);
   // Fuß
   doc.rect(TL.x0, TL.fTop, TL.x3-TL.x0, TL.fBot-TL.fTop); doc.line(TL.x0, TL.fMid, TL.x3, TL.fMid); doc.line(TL.fX, TL.fTop, TL.fX, TL.fBot);
   doc.setFont('helvetica','label'); doc.setFontSize(9.5); doc.text('Ort / Datum', TL.x0+2, TL.fMid-1.8); doc.text('Anerkannt', TL.fX+2, TL.fMid-1.8);
@@ -3433,36 +3426,79 @@ async function tlRahmen(doc, t, seite, seiten){
   doc.text(__FUSS1, 105, 272.5, {align:'center'}); doc.text(__FUSS2, 105, 277.8, {align:'center'});
   doc.setTextColor(20);
 }
-function tlZeilen(doc, t){ // Inhalt in Tabellenzeilen: [von, bis, Art der Leistung, mittig?]
-  const z = [], breit = TL.x3-TL.x2-4; doc.setFont('helvetica','label'); doc.setFontSize(8.8);
-  const arb = String(t.arbeiten||'').trim() ? doc.splitTextToSize(String(t.arbeiten).trim(), breit) : [];
-  const von = String(t.von||'').trim(), bis = String(t.bis||'').trim();
-  if(von || bis || arb.length) z.push([von, bis, arb.shift()||'']);
-  arb.forEach(l=>z.push(['','',l]));
-  if(String(t.pause||'').trim()) z.push(['', String(t.pause).trim(), '']);
-  const pers = (t.rows||[]).filter(r=>r.text||r.std||r.anz||r.einh);
-  if(pers.length && z.length) z.push(['','','']);
-  pers.forEach(r=>{ const mat = tlnKat(r)==='mat';
-    const c1 = mat ? '' : (String(r.std||'').trim() ? tlnF(tlnH(r.std))+'h' : ''), c2 = mat ? [String(r.anz||'').trim(), r.einh||''].filter(Boolean).join(' ') : (String(r.anz||'').trim() ? (n=>Number.isInteger(n)?String(n):tlnF(n))(tlnH(r.anz))+'x' : '');
-    doc.splitTextToSize(String(r.text||''), breit).forEach((l,i)=>z.push(i ? ['','',l,1] : [c1,c2,l,1])); });
-  return z;
+/* Inhalt des Tagelohnnachweises wie die Eingabe: Arbeitszeit, Ausgeführte Arbeiten (ganzer Text),
+   Lohn / Personal, Maschinen / Geräte (je Zeile Anzahl × Std. = Gesamt, Summe je Abschnitt), Material.
+   Jeder Block ist {h, zeichne(doc, y)}; Seitenumbruch zwischen Blöcken, Kopf und Fuß auf jeder Seite. */
+const TLN_OR = [245,170,60], TLN_BG = [250,234,210];
+function tlnBloecke(doc, t){
+  const X0 = TL.x0, X3 = TL.x3, B = X3-X0, out = [], RH = 6.2;
+  const band = (titel, rechts) => ({h: 6.5, band: true, zeichne(y){ doc.setFillColor(...TLN_OR); doc.rect(X0, y, B, 6.5, 'F'); doc.setDrawColor(60); doc.rect(X0, y, B, 6.5); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(20); doc.text(titel, X0+2, y+4.6); if(rechts) doc.text(rechts, X3-2, y+4.6, {align:'right'}); }});
+  const luecke = h => ({h, zeichne(){}});
+  // Arbeitszeit
+  const von = String(t.von||'').trim(), bis = String(t.bis||'').trim(), pause = String(t.pause||'').trim();
+  if(von || bis || pause){
+    out.push(band('Arbeitszeit'));
+    out.push({h: RH+1, zeichne(y){ doc.setDrawColor(60); doc.rect(X0, y, B, RH+1); const sp = B/3;
+      [['von', von], ['bis', bis], ['Pause', pause]].forEach(([l,v],k)=>{ const x = X0 + k*sp; if(k) doc.line(x, y, x, y+RH+1);
+        doc.setFont('helvetica','label'); doc.setFontSize(8.5); doc.text(l+':', x+2, y+5); doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.text(v || '–', x+15, y+5.2); }); }});
+    out.push(luecke(2.5));
+  }
+  // Ausgeführte Arbeiten: ganzer Text mit Absätzen
+  const arb = String(t.arbeiten||'').trim();
+  if(arb){
+    out.push(band('Ausgeführte Arbeiten (Art der Leistung)'));
+    doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
+    const zeilen = doc.splitTextToSize(arb, B-4), ZH = 4.9;
+    // in Stücken, damit langer Text über mehrere Seiten laufen kann
+    for(let k=0;k<zeilen.length;k+=8){ const teil = zeilen.slice(k, k+8), letzt = k+8>=zeilen.length, h = teil.length*ZH + (k===0?2:0) + (letzt?2:0);
+      out.push({h, zeichne(y, oben, unten){ doc.setDrawColor(60); doc.line(X0, y, X0, y+h); doc.line(X3, y, X3, y+h); if(letzt || unten) doc.line(X0, y+h, X3, y+h); if(oben) doc.line(X0, y, X3, y);
+        doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(20); teil.forEach((l,n)=>doc.text(l, X0+2, y + (k===0?2:0) + 3.8 + n*ZH)); }}); }
+    out.push(luecke(2.5));
+  }
+  // Lohn / Maschinen / Material
+  const C = {anz: X0+B*0.60, std: X0+B*0.74, ges: X0+B*0.87}; // Spaltengrenzen
+  for(const [kk, lab] of TLN_KATS){
+    const mat = kk==='mat', rs = (t.rows||[]).filter(r=>tlnKat(r)===kk && (String(r.text||'').trim() || String(r.std||'').trim() || String(r.anz||'').trim() || String(r.einh||'').trim()));
+    if(!rs.length) continue;
+    const kopf = {h: 5.6, zeichne(y){ doc.setFillColor(...TLN_BG); doc.rect(X0, y, B, 5.6, 'F'); doc.setDrawColor(60); doc.rect(X0, y, B, 5.6); doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(20);
+      doc.text(mat?'Material':'Bezeichnung', X0+2, y+4); doc.line(C.anz, y, C.anz, y+5.6); doc.line(C.std, y, C.std, y+5.6);
+      if(mat){ doc.text('Menge', (C.anz+C.std)/2, y+4, {align:'center'}); doc.text('Einheit', (C.std+X3)/2, y+4, {align:'center'}); }
+      else { doc.line(C.ges, y, C.ges, y+5.6); doc.text('Anzahl', (C.anz+C.std)/2, y+4, {align:'center'}); doc.text('Std. je', (C.std+C.ges)/2, y+4, {align:'center'}); doc.text('Gesamt Std.', (C.ges+X3)/2, y+4, {align:'center'}); } }};
+    out.push(band(lab)); out.push(kopf);
+    for(const r of rs){
+      doc.setFont('helvetica','normal'); doc.setFontSize(10); const tl = doc.splitTextToSize(String(r.text||'').trim() || '–', C.anz-X0-4), h = Math.max(RH, tl.length*4.5+1.8);
+      const anz = String(r.anz||'').trim(), std = String(r.std||'').trim(), ges = tlnRT(r);
+      out.push({h, kopf, zeichne(y){ doc.setDrawColor(60); doc.rect(X0, y, B, h); doc.line(C.anz, y, C.anz, y+h); doc.line(C.std, y, C.std, y+h); if(!mat) doc.line(C.ges, y, C.ges, y+h);
+        doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(20); doc.text(tl, X0+2, y+4.4); const ym = y+4.4;
+        if(mat){ doc.text(anz, (C.anz+C.std)/2, ym, {align:'center'}); doc.text(String(r.einh||''), (C.std+X3)/2, ym, {align:'center'}); }
+        else { doc.text(anz || (std ? '1' : ''), (C.anz+C.std)/2, ym, {align:'center'}); doc.text(std ? tlnF(tlnH(std)) : '', (C.std+C.ges)/2, ym, {align:'center'}); doc.text(ges ? tlnF(ges)+' h' : '', X3-2, ym, {align:'right'}); } }});
+    }
+    if(!mat){ const sum = rs.reduce((a,r)=>a+tlnRT(r),0);
+      out.push({h: 6.8, kopf, zeichne(y){ doc.setFillColor(...TLN_BG); doc.rect(X0, y, B, 6.8, 'F'); doc.setDrawColor(60); doc.setLineWidth(.5); doc.rect(X0, y, B, 6.8); doc.setLineWidth(.3);
+        doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.text('Summe '+lab, X0+2, y+4.8); doc.text(tlnF(sum)+' h', X3-2, y+4.8, {align:'right'}); }}); }
+    out.push(luecke(2.5));
+  }
+  return out;
 }
 async function drawTln(doc, id){
   valBold(doc); const d = dk.get(id); if(!d || !d.tln) return; const t = d.tln; tlnNorm(t);
-  const z = tlZeilen(doc, t), pics = (d.dateien||[]).filter(x=>x.typ!=='pdf' && dkSrc(x));
-  const seiten = Math.max(1, Math.ceil(z.length/TL.n));
+  const pics = (d.dateien||[]).filter(x=>x.typ!=='pdf' && dkSrc(x));
+  const bl = tlnBloecke(doc, t), Y0 = TL.kBot + 4, Y1 = TL.fTop - 2;
+  // Seiten aufteilen: Abschnittsüberschrift nie allein am Seitenende
+  const seitenListe = [[]]; let y = Y0;
+  bl.forEach((b,i)=>{ const kleben = b.band ? (bl[i+1]||{h:0}).h + ((bl[i+2]&&!bl[i+2].band)?bl[i+2].h:0) : 0;
+    if(y + b.h + kleben > Y1 && seitenListe[seitenListe.length-1].length){ seitenListe.push([]); y = Y0;
+      if(!b.h || (!b.band && !b.kopf && b.zeichne.length<2 && b.h<=3)) return; // Abstand nicht an den Seitenanfang
+      if(b.kopf){ seitenListe[seitenListe.length-1].push([b.kopf, y]); y += b.kopf.h; } } // Spaltenüberschrift wiederholen
+    seitenListe[seitenListe.length-1].push([b, y]); y += b.h; });
+  const seiten = seitenListe.length; let yEnde = Y0;
   for(let s=0;s<seiten;s++){
-    if(s) doc.addPage(); await tlRahmen(doc, t, s+1, seiten);
-    const teil = z.slice(s*TL.n, (s+1)*TL.n); doc.setFont('helvetica','label'); doc.setFontSize(10.5); doc.setTextColor(20);
-    teil.forEach((r,i)=>{ const yy = TL.gHead + i*TL.rh + 5.4;
-      if(r[0]) doc.text(String(r[0]), (TL.x0+TL.x1)/2, yy, {align:'center'}); if(r[1]) doc.text(String(r[1]), (TL.x1+TL.x2)/2, yy, {align:'center'});
-      doc.setFontSize(r[3] ? 10.5 : 8.8); if(r[2]) doc.text(String(r[2]), r[3] ? (TL.x2+TL.x3)/2 : TL.x2+2, yy, r[3] ? {align:'center'} : undefined); doc.setFontSize(10.5); });
-    // erstes Foto wie im Original in die freien Zeilen rechts
-    if(s===seiten-1 && pics.length){ const frei = TL.n - teil.length - 1;
-      if(frei >= 5){ try{ const im = await tlnPic(dkSrc(pics[0])); const top = TL.gHead + (teil.length+1)*TL.rh + 1, hMax = frei*TL.rh - 2, wMax = TL.x3-TL.x2-8;
-        const sc = Math.min(wMax/im.w, hMax/im.h); doc.addImage(im.data, /^data:image\/png/i.test(im.data)?'PNG':'JPEG', TL.x2+4+(wMax-im.w*sc)/2, top, im.w*sc, im.h*sc); pics.shift(); }catch(e){ console.error(e); } }
-    }
+    if(s) doc.addPage(); doc.setLineWidth(.3); await tlRahmen(doc, t, s+1, seiten);
+    seitenListe[s].forEach(([b, yy], n, l)=>{ b.zeichne(yy, n===0, n===l.length-1); yEnde = yy + b.h; });
   }
+  // erstes Foto in den freien Platz der letzten Seite
+  if(pics.length && Y1 - yEnde >= 45){ try{ const im = await tlnPic(dkSrc(pics[0])); const hMax = Y1 - yEnde - 2, wMax = TL.x3-TL.x0;
+    const sc = Math.min(wMax/im.w, hMax/im.h); doc.addImage(im.data, /^data:image\/png/i.test(im.data)?'PNG':'JPEG', TL.x0+(wMax-im.w*sc)/2, yEnde+1, im.w*sc, im.h*sc); pics.shift(); }catch(e){ console.error(e); } }
   for(let i=0;i<pics.length;i+=4){
     doc.addPage(); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(20);
     doc.text('Tagelohnnachweis'+(String(t.nr||'').trim()?' Nr. '+String(t.nr).trim():'')+' – Fotos'+(t.bauvorhaben?'  ·  '+(doc.splitTextToSize(String(t.bauvorhaben),110)[0]||''):''), 12, 14);
@@ -3563,7 +3599,7 @@ document.addEventListener('input', ev=>{
   const el = ev.target; if(tab!=='doku' || !el.dataset || (!el.dataset.tl && !el.dataset.tlr)) return;
   const d = dk.get(dkCur); if(!d || !d.tln || !canWrite) return;
   if(el.dataset.tl){ d.tln[el.dataset.tl] = el.value; if(el.dataset.tl==='datum'){ d.datum = el.value; if(el.value){ d.titel = 'Tagelohnnachweis '+fmtDate(el.value); const ort0 = String(settings.plzOrt||'').replace(/^\d+\s*/,''); d.tln.ortdatum = (ort0?ort0+', ':'')+fmtDate(el.value); const od = document.querySelector('#tl_ortdatum'); if(od) od.value = d.tln.ortdatum; } } }
-  else { const r = d.tln.rows[+el.closest('[data-r]').dataset.r]; if(r) r[el.dataset.tlr] = el.value; const rg = el.closest('[data-r]').querySelector('[data-rg]'); if(rg && r) rg.textContent = tlnRT(r) ? tlnF(tlnRT(r)) : ''; }
+  else { const r = d.tln.rows[+el.closest('[data-r]').dataset.r]; if(r) r[el.dataset.tlr] = el.value; const rg = el.closest('[data-r]').querySelector('[data-rg]'); if(rg && r) rg.textContent = tlnRT(r) ? tlnF(tlnRT(r)) : ''; document.querySelectorAll('[data-tlsum]').forEach(e=>{ e.textContent = tlnF(d.tln.rows.filter(x=>tlnKat(x)===e.dataset.tlsum).reduce((a,x)=>a+tlnRT(x),0)); }); }
   tlnSchedule(d);
 });
 document.addEventListener('click', ev=>{
