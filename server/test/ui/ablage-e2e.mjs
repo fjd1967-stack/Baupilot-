@@ -39,20 +39,25 @@ await t('Aufgabe als PDF',async()=>{
 await t('Mail mit Anhang',async()=>{ const r=await pg.evaluate(async()=>{ const m=await claude.use('mcp'); await m.callTool('Gmail','send_message',{to:'bauherr@b.de',subject:'Protokoll',body:'x',attachments:[{filename:'Besprechungsprotokoll_Nr1.pdf',mimeType:'application/pdf',content:btoa('%PDF-1.4 test')}]},{cache:false}); return 'ok'; }); await pg.waitForTimeout(1500);
   const a=kolls('ablage').find(x=>x.name==='Besprechungsprotokoll_Nr1.pdf'); ok('Per E-Mail gesendetes PDF in der Ablage',a&&a.wege.some(w=>/E-Mail an bauherr@b.de/.test(w)),JSON.stringify(a)); });
 await t('WhatsApp am Rechner',async()=>{
+  // Windows-Teilen simulieren: merkt sich, was an WhatsApp übergeben würde
+  await pg.evaluate(()=>{ window.__geteilt=null; });
   await rub('todo'); await pg.click('[data-topen]'); await pg.waitForTimeout(500); await pg.click('#tPrev'); await pg.waitForTimeout(2500);
-  await pg.click('[data-pvwa="img"]'); await pg.waitForTimeout(1500);
-  ok('Rechner: eigenes WhatsApp-Fenster statt Teilen-Fehler',await pg.isVisible('#waGo'));
-  await pg.selectOption('#waAn','neu'); await pg.fill('#waNName','Polier Müller'); await pg.fill('#waNNr','0171 2345678');
+  await pg.click('[data-pvwa="img"]'); await pg.waitForTimeout(2000);
+  const txt=await pg.evaluate(()=>document.querySelector('.panel .box h2')&&[...document.querySelectorAll('.panel .box')].map(b=>b.innerText).join(' '));
+  ok('Rechner: WhatsApp bekommt ein PDF',/\.pdf/.test(txt)&&await pg.isVisible('#waGo'),txt.slice(0,300));
   let url=''; await pg.exposeFunction('__merkUrl',u=>{url=u;}); await pg.evaluate(()=>{ const c=HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click=function(){ if(/^whatsapp:/.test(this.href)) return window.__merkUrl(this.href); return c.call(this); }; });
-  await pg.click('#waGo'); await pg.waitForTimeout(2500);
-  ok('WhatsApp-Programm mit Nummer geöffnet',/^whatsapp:\/\/send\?phone=491712345678&text=/.test(url),url);
-  const clip=await pg.evaluate(async()=>{ try{ const it=await navigator.clipboard.read(); return it[0].types.join(','); }catch(e){ return 'fehler '+e.message; } }); ok('Bild in der Zwischenablage',/image\/png/.test(clip),clip);
-  const k=kolls('config').find(x=>x.id==='whatsapp'); ok('WhatsApp-Nummer in der App gespeichert',k&&k.kontakte[0].nr==='491712345678',JSON.stringify(k));
-  ok('Über WhatsApp gesendetes Dokument als PDF in der Ablage',kolls('ablage').some(x=>(x.wege||[]).includes('WhatsApp (Bild)')),JSON.stringify(kolls('ablage').map(x=>x.wege)));
-  await pg.click('#waFertig'); await pg.waitForTimeout(300); await pg.keyboard.press('Escape').catch(()=>{});
+  const dl=pg.waitForEvent('download'); await pg.click('#waGo'); const d=await dl; await pg.waitForTimeout(1500);
+  ok('PDF in Downloads gespeichert',/\.pdf$/.test(d.suggestedFilename()),d.suggestedFilename());
+  ok('WhatsApp für Windows geöffnet (Gruppe dort wählen)',url==='whatsapp://',url);
+  ok('Per WhatsApp gesendetes PDF in der Ablage',kolls('ablage').some(x=>(x.wege||[]).includes('WhatsApp')),JSON.stringify(kolls('ablage').map(x=>x.wege)));
+  await pg.click('#waFertig'); await pg.waitForTimeout(300);
+  // 1. Weg: Windows-Teilen mit PDF-Datei
+  await pg.click('[data-pvwa="pdf"]'); await pg.waitForTimeout(1500);
+  ok('Zweites Senden öffnet wieder das PDF-Fenster',await pg.isVisible('#waGo'));
+  await pg.click('#waZu');
 });
 await t('Ablage-Ansicht',async()=>{
-  await pg.evaluate(()=>{ const p=document.getElementById('panel'); if(p) p.hidden=true; });
+  await pg.evaluate(()=>{ const p=document.getElementById('panel'); if(p) p.hidden=true; document.querySelectorAll('body>.panel').forEach(x=>{ if(x.id!=='panel') x.remove(); }); });
   await rub('ablage'); await pg.waitForTimeout(800);
   const txt=await pg.evaluate(()=>document.querySelector('#main').innerText); ok('Ablage listet Dokumente',/Besprechungsprotokoll_Nr1\.pdf/.test(txt)&&/Aufgaben/.test(txt),txt.slice(0,400));
   await pg.fill('#abQ','bauherr'); await pg.waitForTimeout(300); const n=await pg.$$eval('[data-abopen]',x=>x.length); ok('Suche filtert',n===1,String(n)); await pg.fill('#abQ','');

@@ -2474,6 +2474,7 @@ function valBold(doc){ if(doc._vb) return doc; doc._vb = 1; const sf = doc.setFo
 let lastPreview = null, lastPreviewDoc = null;
 /* WhatsApp/Teilen: verschickt exakt die Seiten, die in der Druckvorschau zu sehen sind (Bild je Seite oder ein PDF aus diesen Seiten) */
 async function pvShare(mode){
+  if(window.__wa && window.__wa.rechner) mode = 'pdf'; /* Rechner: WhatsApp bekommt immer ein PDF (Gruppen) */
   const d = lastPreviewDoc; if(!d || !d.pages.length) return;
   const base = String((lastPreview && lastPreview.filename) || 'Druckvorschau.pdf').replace(/\.pdf$/i,'');
   const jpg = (c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q||.92));
