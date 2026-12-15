@@ -1,5 +1,6 @@
 <!doctype html><html><head><link rel="manifest" href="bau.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="theme-color" content="#ff5a14"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="STEMMWERK"><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <script src="claude-shim.js"></script>
+<script src="ablage.js"></script><script src="whatsapp.js"></script>
 <script src="bau-ext.js"></script>
 <script src="sprachen.js"></script><script src="woerter.js"></script><script src="i18n.js"></script><script src="wetter.js"></script>
 <title>STEMMWERK</title>
@@ -232,6 +233,7 @@ input::placeholder,textarea::placeholder{font-weight:400}
     <button class="tab" role="tab" data-rub="schrift" aria-selected="false">Schriftverkehr</button>
     <button class="tab" role="tab" data-rub="anfr" aria-selected="false">Anfragen</button>
     <button class="tab" role="tab" data-rub="belege" aria-selected="false">Belegesammlung</button>
+    <button class="tab" role="tab" data-rub="ablage" aria-selected="false">🗂 Ablage (alle erstellten Dokumente)</button>
     <button class="tab" role="tab" data-rub="baustelle" data-tab="baustelle" aria-selected="false">⚙ Baustelle</button>
   </div>
 <div class="tabs subtabs" style="margin-top:8px" id="subtabs">
@@ -998,6 +1000,8 @@ let projects = new Map(), activeId = null;
 let settings = {}, entries = new Map();
 let loadedProjects = false, loadedEntries = false;
 let cur = null, anchor = null, tab = 'home', canWrite = true;
+/* Für die Ablage: aus welcher Rubrik und Baustelle ein Dokument stammt */
+window.__ablageKontext = () => { const R = window.__ablage ? window.__ablage.RUBRIK : {}; const t = tab==='protokoll' ? ptype : tab; const proj = !['belege','order','home','ablage'].includes(tab); return { rubrik: R[t]||'', projId: proj ? (activeId||'') : '', baustelle: proj ? (settings&&settings.baustelle||'') : '', kostenstelle: proj ? (settings&&settings.kostenstelle||'') : '' }; };
 const savedAt = new Map(), touched = new Map(), wlog = {}; let editing = null;
 let unsubEntries = null, unsubWetter = null, wetterDocs = new Map(), migrating = false, confirmDel = false;
 const dirty = new Set(), timers = {}, chains = {};
@@ -1526,18 +1530,19 @@ const weekKeys = label => sortedKeys().filter(k=>kwLabel(k)===label);
 
 /* ---------- Ansichten ---------- */
 function render(){
-  renderHeader(); setTimeout(paintChecks,0); if(tab!=='schrift' && window.__sv) window.__sv.leave(); if(tab!=='anfr' && window.__an) window.__an.leave();
+  renderHeader(); setTimeout(paintChecks,0); if(tab!=='ablage' && window.__ablage && window.__ablage.leave) window.__ablage.leave(); if(tab!=='schrift' && window.__sv) window.__sv.leave(); if(tab!=='anfr' && window.__an) window.__an.leave();
   const rub = tab==='home' ? '' : tab==='todo' ? 'todo' : tab==='order' ? 'order' : tab==='info' ? 'info' : tab==='bl' ? 'bl' : tab==='doku' ? (dkKat===BB_KAT ? 'bilder' : 'doku') : (tab==='tag'||tab==='verlauf') ? 'bt' : tab==='protokoll' ? ptype : tab;
   document.querySelectorAll('#rubs .tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.rub===rub));
-  const RT = {bt:'Bautagebuch', bespr:'Besprechungsprotokoll', intern:'Protokoll intern', anw:'Arbeitsanweisung', belege:'Belegesammlung', todo:'Aufgaben', order:'Bestellungen', info:'Information', bl:'To-do-Liste', doku:'Dokumente', bilder:'Baustellenbilder', schrift:'Schriftverkehr', anfr:'Anfragen', baustelle:'Baustelle', ae:'Arbeitseinteilung'};
+  const RT = {bt:'Bautagebuch', bespr:'Besprechungsprotokoll', intern:'Protokoll intern', anw:'Arbeitsanweisung', belege:'Belegesammlung', todo:'Aufgaben', order:'Bestellungen', info:'Information', bl:'To-do-Liste', doku:'Dokumente', bilder:'Baustellenbilder', schrift:'Schriftverkehr', anfr:'Anfragen', baustelle:'Baustelle', ae:'Arbeitseinteilung', ablage:'Ablage'};
   $('#rubs').hidden = tab!=='home'; $('#homeBar').hidden = tab==='home';
   $('#homeBtn').textContent = '← Hauptmenü' + (RT[rub] ? '  ·  ' + RT[rub] : '');
   document.querySelectorAll('#subtabs .tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===tab));
   $('#subtabs').hidden = !(tab==='tag'||tab==='verlauf');
-  $('#projBtn').hidden = (tab==='belege' || tab==='order');
+  $('#projBtn').hidden = (tab==='belege' || tab==='order' || tab==='ablage');
   try{ const on = document.querySelector('#rubs [aria-selected=true]'); const bar = $('#rubs'); if(on && bar) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth)/2); }catch(_){}
-  if(tab==='home') renderHome(); else if(tab==='tag') renderDay(); else if(tab==='verlauf') renderHistory(); else if(tab==='protokoll') renderProt(); else if(tab==='belege') renderBelege(); else if(tab==='todo') renderTodos(); else if(tab==='ae') renderAe(); else if(tab==='order') renderOrders(); else if(tab==='info') renderInfos(); else if(tab==='bl') renderBl(); else if(tab==='doku') renderDoku(); else if(tab==='schrift') renderSchrift(); else if(tab==='anfr') renderAnfr(); else renderSettings();
+  if(tab==='home') renderHome(); else if(tab==='tag') renderDay(); else if(tab==='verlauf') renderHistory(); else if(tab==='protokoll') renderProt(); else if(tab==='belege') renderBelege(); else if(tab==='todo') renderTodos(); else if(tab==='ae') renderAe(); else if(tab==='order') renderOrders(); else if(tab==='info') renderInfos(); else if(tab==='bl') renderBl(); else if(tab==='doku') renderDoku(); else if(tab==='schrift') renderSchrift(); else if(tab==='anfr') renderAnfr(); else if(tab==='ablage') renderAblage(); else renderSettings();
 }
+function renderAblage(){ if(window.__ablage && window.__ablage.render) window.__ablage.render(); else $('#main').innerHTML='<div class="sheet"><div class="sec">Ablage wird geladen …</div></div>'; }
 function renderAnfr(){ if(window.__an) window.__an.render(activeId, settings); else $('#main').innerHTML='<div class="sheet"><div class="sec">Anfragen wird geladen …</div></div>'; }
 function renderSchrift(){ if(window.__sv) window.__sv.render(activeId, settings); else $('#main').innerHTML='<div class="sheet"><div class="sec">Schriftverkehr wird geladen …</div></div>'; }
 function renderHome(){
@@ -1810,7 +1815,7 @@ async function restoreData(all, zip, msg){
     const top = (col, arr) => (arr||[]).forEach(x=>jobs.push({path:col+'/'+x.id, data:x.data}));
     (all.projekte||[]).forEach(p=>{ jobs.push({path:'projekte/'+p.id, data:p.data});
       for(const c of ['entries','wetter','protokolle','belege','dokumente','anfragen','vergleiche','lv','nt','fotos']) (p[c]||[]).forEach(x=>jobs.push({path:`projekte/${p.id}/${c}/${x.id}`, data:x.data})); });
-    top('bltodo',all.bltodo); top('todos',all.todos); top('bestellungen',all.bestellungen); top('infos',all.infos); top('belege',all.belege); top('papierkorb',all.papierkorb); top('archiv',all.archiv);
+    top('bltodo',all.bltodo); top('todos',all.todos); top('bestellungen',all.bestellungen); top('infos',all.infos); top('belege',all.belege); top('papierkorb',all.papierkorb); top('archiv',all.archiv); top('ablage',all.ablage);
     if(all.config && Object.keys(all.config).length) jobs.push({path:'config/belege', data:all.config});
     (all.cfgDocs||[]).forEach(x=>{ if(x && x.id && !['belege','backup','offsite'].includes(x.id)) jobs.push({path:'config/'+x.id, data:x.data}); });
     const when = all.meta.exportiert ? new Date(all.meta.exportiert).toLocaleString('de-DE') : '?';
@@ -1857,7 +1862,7 @@ async function collectData(){
   const grab = async p => (await db.collection(p).get()).docs.map(d=>({id:d.id, data:cl(d.data())}));
   const all = {projekte:[]}; let n = 0;
   for(const p of await grab('projekte')){ const pr = {id:p.id, data:p.data}; n++; for(const c of SAVE_COLS){ pr[c] = await grab(`projekte/${p.id}/${c}`); n += pr[c].length; } all.projekte.push(pr); }
-  for(const c of ['bltodo','todos','bestellungen','infos','belege','papierkorb','archiv']){ all[c] = await grab(c); n += all[c].length; }
+  for(const c of ['bltodo','todos','bestellungen','infos','belege','papierkorb','archiv','ablage']){ all[c] = await grab(c); n += all[c].length; }
   const cfg = await db.doc('config/belege').get(); all.config = cfg.exists ? cfg.data() : {};
   all.cfgDocs = (await grab('config')).filter(x=>!['backup','offsite'].includes(x.id));
   all.meta = {app:'STEMMWERK', art:'automatisch', exportiert:new Date().toISOString(), eintraege:n};
@@ -1967,7 +1972,7 @@ function applyPrefs(){
   try{ document.body.style.zoom = PREFS.fs==='1' ? '' : PREFS.fs; }catch(e){}
   document.querySelectorAll('#rubs [data-rub]').forEach(b=>{ const k = b.dataset.rub; b.hidden = (PREFS.rub||[]).includes(k) && k!=='baustelle' && k!=='bt'; });
 }
-const RUB_NAMES = {bespr:'Besprechungsprotokoll', intern:'Protokoll intern', todo:'Aufgaben', info:'Information', ae:'Arbeitseinteilung', order:'Bestellungen', bl:'To-do-Liste', doku:'Dokumente', bilder:'Baustellenbilder', schrift:'Schriftverkehr', anfr:'Anfragen', belege:'Belegesammlung'};
+const RUB_NAMES = {bespr:'Besprechungsprotokoll', intern:'Protokoll intern', todo:'Aufgaben', info:'Information', ae:'Arbeitseinteilung', order:'Bestellungen', bl:'To-do-Liste', doku:'Dokumente', bilder:'Baustellenbilder', schrift:'Schriftverkehr', anfr:'Anfragen', belege:'Belegesammlung', ablage:'Ablage'};
 
 function reqHtml(){
   return `<div class="sec"><h2>Voraussetzungen &amp; Rolle</h2>
@@ -2027,8 +2032,8 @@ async function exportAll(only){
       all.projekte.push(pr);
     }
     msg('Lese Aufgaben und Belege …');
-    const fp = a => only ? a.filter(x=>x.data && x.data.projId===only) : a; all.bltodo = fp(await grab('bltodo')); all.todos = fp(await grab('todos')); all.bestellungen = fp(await grab('bestellungen')); all.infos = fp(await grab('infos')); all.belege = only ? [] : await grab('belege'); all.papierkorb = only ? [] : await grab('papierkorb'); all.archiv = only ? [] : await grab('archiv');
-    await walk(all.belege, 'beleg');
+    const fp = a => only ? a.filter(x=>x.data && x.data.projId===only) : a; all.bltodo = fp(await grab('bltodo')); all.todos = fp(await grab('todos')); all.bestellungen = fp(await grab('bestellungen')); all.infos = fp(await grab('infos')); all.belege = only ? [] : await grab('belege'); all.papierkorb = only ? [] : await grab('papierkorb'); all.archiv = only ? [] : await grab('archiv'); all.ablage = (await grab('ablage')).filter(x=>!only || (x.data && x.data.projId===only));
+    await walk(all.belege, 'beleg'); msg('Lese Ablage (PDFs) …'); await walk(all.ablage, 'ablage');
     const cfg = await db.doc('config/belege').get(); all.config = (!only && cfg.exists) ? cfg.data() : {};
     all.cfgDocs = only ? [] : (await grab('config')).filter(x=>!['backup','offsite'].includes(x.id));
     all.meta = {app:'STEMMWERK', projekt: only||'', exportiert:new Date().toISOString(), bilder:nPh, bilderNichtGeladen:nFail};
@@ -2476,7 +2481,7 @@ async function pvShare(mode){
   let files, pdfBlob = null;
   try{
     if(mode==='pdf'){ pdfBlob = mkPdf(); files = [new File([pdfBlob], base+'.pdf', {type:'application/pdf'})]; }
-    else { const bl = []; for(const c of d.pages) bl.push(await jpg(c)); files = bl.map((b,i)=>new File([b], d.pages.length>1 ? base+'_Seite'+(i+1)+'.jpg' : base+'.jpg', {type:'image/jpeg'})); }
+    else { try{ if(window.__ablage) window.__ablage.merke(mkPdf(), base+'.pdf', 'WhatsApp (Bild)'); }catch(_){} const bl = []; for(const c of d.pages) bl.push(await jpg(c)); files = bl.map((b,i)=>new File([b], d.pages.length>1 ? base+'_Seite'+(i+1)+'.jpg' : base+'.jpg', {type:'image/jpeg'})); }
     if(!navigator.share || (navigator.canShare && !navigator.canShare({files}))) throw new Error('nofiles');
     let wt = ''; try{ wt = (lastPreview && lastPreview.prot && lastPreview.prot.waText) ? lastPreview.prot.waText() : ''; }catch(_){} await navigator.share(wt ? {files, title: base, text: wt} : {files, title: base}); toast('✓ Geteilt');
   }catch(err){
@@ -4289,6 +4294,7 @@ document.addEventListener('click', ev=>{
   else if(r==='bilder'){ tab = 'doku'; dkCur = null; dkKat = BB_KAT; render(); window.scrollTo(0,0); }
   else if(r==='schrift'){ tab = 'schrift'; render(); window.scrollTo(0,0); }
   else if(r==='anfr'){ tab = 'anfr'; render(); window.scrollTo(0,0); }
+  else if(r==='ablage'){ tab = 'ablage'; render(); window.scrollTo(0,0); }
   else if(r==='order'){ tab = 'order'; ocur = null; render(); window.scrollTo(0,0); }
   else if(r==='info'){ tab = 'info'; kcur = null; render(); window.scrollTo(0,0); }
   else if(r==='todo'){ tab = 'todo'; tcur = null; vcur = null; vdraft = null; render(); window.scrollTo(0,0); }

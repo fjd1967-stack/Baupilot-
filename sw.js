@@ -1,6 +1,6 @@
 // Minimaler Service Worker: macht die App installierbar und startet auch bei schlechtem Netz.
-const CACHE = 'app-shell-v26';
-const SHELL = ['./', './index.html', './danke.html', './app.html', './style.css', './site.config.js', './install.js', './demo.js', './profil.js', './profil.css', './firma.js', './blaetter.js', './app.js', './team.js', './konto.js', './sprachen.js', './woerter.js', './i18n.js', './login.html', './install.html', './start.html', './bau.html', './claude-shim.js', './bau-ext.js', './wetter.js', './bau.webmanifest', './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/icon-512.png'];
+const CACHE = 'app-shell-v27';
+const SHELL = ['./', './index.html', './danke.html', './app.html', './style.css', './site.config.js', './install.js', './demo.js', './profil.js', './profil.css', './firma.js', './blaetter.js', './app.js', './team.js', './konto.js', './sprachen.js', './woerter.js', './i18n.js', './login.html', './install.html', './start.html', './bau.html', './claude-shim.js', './ablage.js', './whatsapp.js', './bau-ext.js', './wetter.js', './bau.webmanifest', './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

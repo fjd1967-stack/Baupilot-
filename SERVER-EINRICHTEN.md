@@ -14,6 +14,8 @@ Diese Datei ist das „Gedächtnis“ für den Server: was gebaut ist, was Frank
 - Jede Nacht: Kopie der Datenbank auf dem Server (14 Tage), danach automatische Aktualisierung auf den neuesten Stand von `main` (Änderungen von Claude kommen also von selbst auf den Server).
 - Umzug der alten Daten: In der alten BauPilot-App „Alle Daten exportieren (ZIP)“, in STEMMWERK auf dem Server „Sicherung wiederherstellen“. Nachträge, Adressbuch und Einstellungen sind dabei.
 - Übersetzung ohne KI-Schlüssel (Google, wie im Probelauf), Wetter, Teilen-Ziel für Android.
+- **Ablage (15.12.2026):** Jedes PDF/Excel, das in der App gespeichert, geteilt (WhatsApp) oder per E-Mail gesendet wird, liegt automatisch in der Rubrik „🗂 Ablage“ (Sammlung `ablage`, Datei im Dateispeicher). Suchen, nach Rubrik/Baustelle filtern, öffnen, erneut senden, speichern, löschen. Ist in der ZIP-Sicherung enthalten. Test: `server/test/ui/ablage-e2e.mjs`.
+- **WhatsApp am Windows-Rechner (15.12.2026):** Am Rechner öffnet jeder Teilen-/WhatsApp-Knopf ein eigenes Fenster: Empfänger aus gespeicherten Nummern (`config/whatsapp`, auf allen Geräten), Text vorausgefüllt, Bild der Druckvorschau in der Zwischenablage (Strg+V), PDF in „Downloads“; öffnet WhatsApp für Windows (`whatsapp://`) oder WhatsApp Web im richtigen Chat. Handy/Tablet behalten das normale Teilen-Menü.
 - Getestet mit echtem Docker-Aufbau und Browser: Wiederherstellen, iPhone ↔ Rechner, Kollege sieht nichts von Frank, Kollege kann keine Zugänge anlegen.
 
 ## Ablauf (neu: ohne eigene Domain und ohne Postfach)
