@@ -4741,13 +4741,32 @@ async function exportProtPdf(id){
   try{ await downloads.save({filename: protFile(d), data: await buildProtPdf(id)}); }
   catch(err){ if(err?.code!=='declined'){ console.error(err); toast('PDF konnte nicht erstellt werden'); } }
 }
-const mailHrefFor = (to, sub, body, app0) => {
-  const q = encodeURIComponent, app = app0 || settings.mailApp || 'standard';
-  return app==='gmail' ? `googlegmail:///co?to=${q(to)}&subject=${q(sub)}&body=${q(body)}`
-    : app==='outlook' ? `ms-outlook://compose?to=${q(to)}&subject=${q(sub)}&body=${q(body)}`
-    : app==='gmailweb' ? `https://mail.google.com/mail/?view=cm&fs=1&to=${q(to)}&su=${q(sub)}&body=${q(body)}`
-    : `mailto:${q(to)}?subject=${q(sub)}&body=${q(body)}`;
+const mailHrefFor = (to, sub, body, app0, cc) => {
+  const q = encodeURIComponent, app = app0 || settings.mailApp || 'standard', c = cc ? '&cc='+q(cc) : '';
+  return app==='gmail' ? `googlegmail:///co?to=${q(to)}${c}&subject=${q(sub)}&body=${q(body)}`
+    : app==='outlook' ? `ms-outlook://compose?to=${q(to)}${c}&subject=${q(sub)}&body=${q(body)}`
+    : app==='gmailweb' ? `https://mail.google.com/mail/?view=cm&fs=1&to=${q(to)}${c}&su=${q(sub)}&body=${q(body)}`
+    : `mailto:${q(to)}?${c ? c.slice(1)+'&' : ''}subject=${q(sub)}&body=${q(body)}`;
 };
+// Fertige Mail-Datei (.eml) – öffnet sich in Outlook als neue, ungesendete Mail mit An, CC, Betreff, Text und PDF.
+const emlBuild = ({to, cc, subject, body, atts}) => {
+  const u8 = s => unescape(encodeURIComponent(s)), ascii = s => /^[\x20-\x7e]*$/.test(s);
+  const hdr = s => ascii(s) ? s : '=?UTF-8?B?'+btoa(u8(s))+'?=';
+  const wrap = s => s.replace(/.{1,76}/g, '$&\r\n');
+  const B = 'stw_'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+  const L = ['X-Unsent: 1', 'To: '+to]; if(cc) L.push('Cc: '+cc);
+  L.push('Subject: '+hdr(subject), 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary="'+B+'"', '', 'This is a multi-part message in MIME format.', '',
+    '--'+B, 'Content-Type: text/plain; charset="utf-8"', 'Content-Transfer-Encoding: base64', '', wrap(btoa(u8(String(body||'').replace(/\r?\n/g,'\r\n')))));
+  for(const a of atts||[]){
+    const fn = String(a.filename||'Anhang.pdf').replace(/"/g,''), f = hdr(fn);
+    L.push('--'+B, `Content-Type: ${a.mimeType||'application/octet-stream'}; name="${f}"`, 'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${f}"`+(ascii(fn) ? '' : `; filename*=UTF-8''${encodeURIComponent(fn)}`), '', wrap(a.content));
+  }
+  L.push('--'+B+'--', '');
+  return L.join('\r\n');
+};
+const ccGet = cs => { const v = cs.get('mailCc'); if(v != null && v !== '') return v; try{ return localStorage.getItem('stw_mailcc') || ''; }catch(_){ return ''; } };
+const ccSet = (cs, v) => { cs.set('mailCc', v); try{ localStorage.setItem('stw_mailcc', v); }catch(_){} };
 let pmVars = {}, curMail = null;
 function mailGeneric(cfg){
   curMail = cfg; pmVars = cfg.vars;
@@ -4755,6 +4774,7 @@ function mailGeneric(cfg){
   const tplNow = cs.get(cfg.tplKey) || cfg.defTpl;
   openPanel(`<h2>${esc(cfg.title)} per E-Mail senden</h2>
     <label for="pmTo">An</label><input type="text" id="pmTo" inputmode="email" value="${esc(cs.get('empfaenger')||'')}" placeholder="empfaenger@beispiel.de">
+    <label for="pmCc">CC <small style="text-transform:none;letter-spacing:0">(wird gemerkt und immer wieder eingetragen; mehrere mit Komma trennen)</small></label><input type="text" id="pmCc" inputmode="email" value="${esc(ccGet(cs))}" placeholder="kollege@firma.de, chef@firma.de">
     ${(cfg.extraTo||[]).length ? `<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:500;margin-top:8px"><input type="checkbox" id="pmVert" checked style="width:auto;margin-top:3px"><span>Auch an Verteiler senden:<br><small>${esc(cfg.extraTo.join(', '))}</small></span></label>` : ''}
     <label for="pmApp">Mail-Programm (nur für „PDF speichern + Mail öffnen“)</label>
     <select id="pmApp">${[['standard','Standard-Mail-App des Geräts'],['gmail','Gmail-App'],['outlook','Outlook-App'],['gmailweb','Gmail im Browser']].map(([v,t])=>`<option value="${v}" ${(cs.get('mailApp')||'standard')===v?'selected':''}>${t}</option>`).join('')}</select>
@@ -4763,8 +4783,9 @@ function mailGeneric(cfg){
     <div class="prow" style="margin-top:0"><button class="btn" id="pmTpl">Text als Standardtext speichern</button><button class="btn" id="pmReset">Standardtext zurücksetzen</button></div>
     <p class="hint">Platzhalter: ${Object.keys(pmVars).map(k=>'{'+k+'}').join(' ')}</p>
     ${cfg.lean ? `<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:500;margin-top:8px"><input type="checkbox" id="pmPdf" style="width:auto;margin-top:3px"><span>PDF zusätzlich anhängen <small>(Standard: nur Text, spart Datenvolumen)</small></span></label><div style="margin-top:8px"><b style="font-size:13px">Übersetzung unter den deutschen Text in die Mail <small>(die in der Rubrik angetippten Sprachen sind schon angehakt)</small>:</b><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">${TRL.map(([c,n,d])=>`<label style="display:flex;gap:4px;align-items:center;text-transform:none;letter-spacing:0;font-weight:500"><input type="checkbox" class="pmTl" value="${c}" style="width:auto" ${(cfg.lean.pre||[]).includes(c)?'checked':''}>${d}</label>`).join('')}</div></div>` : ''}
-    <div class="prow"><button class="btn primary" id="pmSend">Direkt senden</button><button class="btn" id="pmSave">PDF speichern + Mail öffnen</button><button class="btn" data-closepanel="1">Schließen</button></div>
-    <p class="hint" id="pmMsg"></p>`);
+    <div class="prow"><button class="btn primary" id="pmEml">📧 In Outlook öffnen (mit PDF, An + CC)</button><button class="btn" id="pmSave">PDF speichern + Mail-App öffnen</button>${window.__LOKAL ? '' : '<button class="btn" id="pmSend">Direkt senden (Server)</button>'}<button class="btn" data-closepanel="1">Schließen</button></div>
+    <p class="hint" id="pmMsg"></p>
+    <p class="hint">„In Outlook öffnen“ erzeugt eine fertige Mail mit PDF-Anhang. Sie erscheint unten bzw. oben rechts im Browser als Download – <b>anklicken</b>, dann öffnet Outlook die Mail, nur noch <b>Senden</b> drücken. Tipp: Beim Download auf „⋯ → Dateien dieses Typs immer öffnen“ klicken, dann geht Outlook künftig von selbst auf.</p>`);
   $('#pmApp').addEventListener('change', ()=>{ cs.set('mailApp', $('#pmApp').value); });
 }
 function protMailPanel(id){
@@ -4782,7 +4803,7 @@ const gmailErrText = err => {
     : c==='too_big' ? 'Das PDF ist zu groß für den Direktversand. Bitte „PDF speichern + Mail öffnen“ nutzen.'
     : 'Senden nicht bestätigt. Bitte im Gmail-Ordner „Gesendet“ prüfen, bevor erneut gesendet wird. ('+[c, err&&err.message].filter(Boolean).join(': ').slice(0,200)+')';
 };
-async function gmailSend(to, subject, body, atts, setMsg, html){
+async function gmailSend(to, subject, body, atts, setMsg, html, cc){
   const mcp = await Promise.race([claude.use('mcp'), new Promise((_,r)=>setTimeout(()=>r({code:'no_mcp'}),15000))]); if(!mcp) throw {code:'no_mcp'};
   try{
     const pm = await Promise.race([claude.use('permissions'), new Promise(r=>setTimeout(()=>r(null),5000))]);
@@ -4793,7 +4814,7 @@ async function gmailSend(to, subject, body, atts, setMsg, html){
     }
   }catch(e){ if(e && e.code) throw e; }
   setMsg('E-Mail wird gesendet …');
-  await Promise.race([mcp.callTool('Gmail','send_message',Object.assign({to, subject, body}, html?{htmlBody:html}:{}, (atts&&atts.length)?{attachments:atts}:{}),{cache:false}), new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout',message:'keine Antwort nach 60 s'}),60000))]);
+  await Promise.race([mcp.callTool('Gmail','send_message',Object.assign({to, subject, body}, cc?{cc}:{}, html?{htmlBody:html}:{}, (atts&&atts.length)?{attachments:atts}:{}),{cache:false}), new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout',message:'keine Antwort nach 60 s'}),60000))]);
 }
 document.addEventListener('click', async ev=>{
   const t = ev.target.closest('button'); if(!t || !t.id || !t.id.startsWith('pm')) return;
@@ -4803,13 +4824,40 @@ document.addEventListener('click', async ev=>{
   const to0 = $('#pmTo').value.trim(); cfg.cs.set('empfaenger', to0);
   const vOn = $('#pmVert') ? $('#pmVert').checked : false;
   const to = [...new Set([...to0.split(/[;,\s]+/).filter(Boolean), ...(vOn ? (cfg.extraTo||[]) : [])])].join(', ');
+  const cc0 = $('#pmCc') ? $('#pmCc').value.trim() : ''; ccSet(cfg.cs, cc0);
+  const cc = [...new Set(cc0.split(/[;,\s]+/).filter(Boolean))].filter(x=>!to.split(', ').includes(x)).join(', ');
+  if(t.id==='pmEml'){
+    const bad = [...to.split(', '), ...(cc?cc.split(', '):[])].filter(x=>x && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+    if(bad.length){ msg.textContent = 'Bitte E-Mail-Adresse prüfen: '+bad.join(', '); return; }
+    if(!downloads){ msg.textContent = 'Speichern ist in dieser Ansicht nicht verfügbar.'; return; }
+    t.disabled = true; msg.textContent = 'PDF und Mail werden erstellt …';
+    try{
+      const trsM = cfg.lean ? [...document.querySelectorAll('.pmTl:checked')].map(cb=>{ const h = cfg.lean.cache && cfg.lean.cache[cb.value]; return h ? h.name.toUpperCase()+':\n'+h.text : ''; }).filter(Boolean) : [];
+      const body = $('#pmBody').value + (trsM.length ? '\n\n'+trsM.join('\n\n') : '');
+      let atts = [];
+      if(cfg.getAtts) atts = await cfg.getAtts(x=>{ msg.textContent = x; });
+      else if(!(cfg.lean && !($('#pmPdf')||{}).checked)){
+        if(!window.jspdf){ msg.textContent = 'PDF-Modul nicht geladen.'; t.disabled = false; return; }
+        const blob = await cfg.build();
+        atts = [{content: await b64(new File([blob], cfg.filename, {type:'application/pdf'})), filename: cfg.filename, mimeType:'application/pdf'}];
+        try{ if(window.__ablage && __ablage.merke) __ablage.merke(blob, cfg.filename, 'E-Mail (Outlook) an '+(to||'–')+(cc?' · CC '+cc:'')); }catch(_){}
+      }
+      const eml = emlBuild({to, cc, subject: $('#pmSub').value, body, atts});
+      const name = String(cfg.filename||'Mail').replace(/\.[a-z0-9]+$/i,'') + '.eml';
+      if(window.__ablage) __ablage.ruhe++;
+      try{ await downloads.save({filename: name, data: new Blob([eml], {type:'message/rfc822'})}); } finally { if(window.__ablage) __ablage.ruhe--; }
+      msg.innerHTML = '✓ Mail „'+esc(name)+'“ erstellt. <b>Jetzt im Download-Bereich des Browsers anklicken</b> – Outlook öffnet die fertige Mail mit PDF, An und CC. Dann nur noch Senden.';
+      toast('✓ Mail für Outlook erstellt');
+    }catch(err){ if(err?.code!=='declined') msg.textContent = 'Erstellen fehlgeschlagen: '+((err&&err.message)||err||''); }
+    t.disabled = false; return;
+  }
   if(t.id==='pmSave'){
     if((!window.jspdf && !cfg.getAtts) || !downloads){ msg.textContent = 'Speichern ist in dieser Ansicht nicht verfügbar.'; return; }
     msg.textContent = 'PDF wird erstellt …';
     try{ await downloads.save({filename: cfg.filename, data: await cfg.build()}); msg.textContent = '✓ PDF gespeichert – jetzt in der Mail-App anhängen.'; }
     catch(err){ if(err?.code==='declined') { msg.textContent=''; return; } msg.textContent = 'Speichern fehlgeschlagen.'; return; }
     const trsM = cfg.lean ? [...document.querySelectorAll('.pmTl:checked')].map(cb=>{ const h = cfg.lean.cache && cfg.lean.cache[cb.value]; return h ? h.name.toUpperCase()+':\n'+h.text : ''; }).filter(Boolean) : [];
-    const href = mailHrefFor(to, $('#pmSub').value, $('#pmBody').value + (trsM.length ? '\n\n'+trsM.join('\n\n') : ''), cfg.cs.get('mailApp'));
+    const href = mailHrefFor(to, $('#pmSub').value, $('#pmBody').value + (trsM.length ? '\n\n'+trsM.join('\n\n') : ''), cfg.cs.get('mailApp'), cc);
     setTimeout(()=>{ try{ window.location.href = href; }catch(_){} }, 600); return;
   }
   if(t.id==='pmSend'){
@@ -4828,10 +4876,10 @@ document.addEventListener('click', async ev=>{
         }
       }
       if(leanOnly){
-        await gmailSend(list, $('#pmSub').value, $('#pmBody').value + '\n\n' + cfg.lean.text(trs), [], x=>{ msg.textContent = x; }, cfg.lean.html($('#pmBody').value, trs));
+        await gmailSend(list, $('#pmSub').value, $('#pmBody').value + '\n\n' + cfg.lean.text(trs), [], x=>{ msg.textContent = x; }, cfg.lean.html($('#pmBody').value, trs), cc);
         msg.textContent = '✓ E-Mail wurde gesendet'; toast('✓ E-Mail gesendet'); t.textContent = 'Gesendet ✓'; return;
       }
-      if(cfg.getAtts){ const atts = await cfg.getAtts(x=>{ msg.textContent = x; }); const groups = []; let cur = [], sum = 0; for(const a of atts){ if(a.content.length > 6000000) throw {code:'too_big'}; if(cur.length && sum + a.content.length > 6000000){ groups.push(cur); cur = []; sum = 0; } cur.push(a); sum += a.content.length; } if(cur.length) groups.push(cur); for(let gi=0; gi<groups.length; gi++){ const sub = $('#pmSub').value + (groups.length>1 ? ` (Teil ${gi+1} von ${groups.length})` : ''); await gmailSend(list, sub, $('#pmBody').value, groups[gi], x=>{ msg.textContent = (groups.length>1 ? `Mail ${gi+1} von ${groups.length}: ` : '') + x; }); } msg.textContent = '✓ E-Mail wurde gesendet' + (groups.length>1 ? ` (${groups.length} Mails wegen der Größe)` : ''); toast('✓ E-Mail gesendet'); t.textContent = 'Gesendet ✓'; return; }
+      if(cfg.getAtts){ const atts = await cfg.getAtts(x=>{ msg.textContent = x; }); const groups = []; let cur = [], sum = 0; for(const a of atts){ if(a.content.length > 6000000) throw {code:'too_big'}; if(cur.length && sum + a.content.length > 6000000){ groups.push(cur); cur = []; sum = 0; } cur.push(a); sum += a.content.length; } if(cur.length) groups.push(cur); for(let gi=0; gi<groups.length; gi++){ const sub = $('#pmSub').value + (groups.length>1 ? ` (Teil ${gi+1} von ${groups.length})` : ''); await gmailSend(list, sub, $('#pmBody').value, groups[gi], x=>{ msg.textContent = (groups.length>1 ? `Mail ${gi+1} von ${groups.length}: ` : '') + x; }, undefined, cc); } msg.textContent = '✓ E-Mail wurde gesendet' + (groups.length>1 ? ` (${groups.length} Mails wegen der Größe)` : ''); toast('✓ E-Mail gesendet'); t.textContent = 'Gesendet ✓'; return; }
       msg.textContent = 'PDF wird erstellt …'; let att = null;
       try{
         for(const lv of [{max:1100,q:.7},{max:800,q:.6},{max:600,q:.5},{max:420,q:.45}]){
@@ -4840,7 +4888,7 @@ document.addEventListener('click', async ev=>{
         }
       } finally { pdfSmall = null; }
       if(!att) throw {code:'too_big'};
-      await gmailSend(list, $('#pmSub').value, $('#pmBody').value + (cfg.lean?'\n\n'+cfg.lean.text(trs):''), [att], x=>{ msg.textContent = x; }, cfg.lean ? cfg.lean.html($('#pmBody').value, trs) : undefined);
+      await gmailSend(list, $('#pmSub').value, $('#pmBody').value + (cfg.lean?'\n\n'+cfg.lean.text(trs):''), [att], x=>{ msg.textContent = x; }, cfg.lean ? cfg.lean.html($('#pmBody').value, trs) : undefined, cc);
       msg.textContent = '✓ E-Mail wurde gesendet'; toast('✓ E-Mail gesendet'); t.textContent = 'Gesendet ✓'; return;
     }catch(err){ console.error(err); msg.textContent = gmailErrText(err); }
     t.disabled = false; t.textContent = 'Direkt senden';
