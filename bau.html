@@ -3380,7 +3380,7 @@ async function drawAm(doc, id){
   if(ueb.length){ ueb.forEach((h,i)=>{ doc.setFont('helvetica','bold'); doc.setFontSize(i?10:11); const l = doc.splitTextToSize(h, W); doc.text(l, L, y); y += l.length*4.6 + (i?2.5:3.5); }); y += 1.5; }
   // Positionen: Pos.-Nr. + erste Zeile unterstrichen, weitere Zeilen Beschreibung, darunter die Rechenzeile
   const rows = (t.rows||[]).filter(r=>String(r.text||'').trim() || String(r.pos||'').trim() || amCalc(r).used);
-  const gruppen = []; rows.forEach(r=>{ if(String(r.pos||'').trim() || !gruppen.length || (String(r.text||'').trim() && !amCalc(r).used)) gruppen.push({pos:String(r.pos||'').trim(), rows:[r]}); else gruppen[gruppen.length-1].rows.push(r); });
+  const gruppen = []; rows.forEach(r=>{ if(!r.sub && (String(r.pos||'').trim() || !gruppen.length || (String(r.text||'').trim() && !amCalc(r).used))) gruppen.push({pos:String(r.pos||'').trim(), rows:[r]}); else gruppen[gruppen.length-1].rows.push(r); });
   let mNr = 0; const summen = new Map();
   for(const g of gruppen){
     let ersteZeile = true, gSum = new Map(), gAnz = 0; g.kurz = String((g.rows[0].text||'')).split(/\r?\n/)[0].trim();
@@ -3998,9 +3998,17 @@ function renderAm(d){
   const rowsHtml = t.rows.map((r,n)=>{
     const T = amType(r.typ), L = amLab(r.typ), c = amCalc(r);
     const inp = (key,lab) => { const on = key==='anz' || T.use.includes(key); return `<td><input type="text" inputmode="decimal" data-amr="${key}" value="${on?esc(r[key]):''}" placeholder="${on?(key==='anz'?'1':esc(L[key])):'–'}" aria-label="${esc(lab)}" ${on&&canWrite?'':'disabled'}></td>`; };
+    const nxt = t.rows[n+1], letzte = !(nxt && nxt.sub);
+    let st = n; while(st>0 && t.rows[st].sub) st--;
+    const grp = t.rows.slice(st, n+1), gm = new Map(); let gN = 0; grp.forEach(x=>{ const cc = amCalc(x); if(cc.used){ gN++; gm.set(cc.u, (gm.get(cc.u)||0)+cc.v); } });
+    const fuss = letzte ? `<tr class="amg"><td colspan="5" style="padding:4px 0 14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn small primary" type="button" data-amsub="${n}" ${ro}>+ Rechenzeile${String(t.rows[st].pos||'').trim()?' zu Pos. '+esc(t.rows[st].pos):''}</button><span data-amgsum="${st}" style="font-weight:700">${gN>1 ? 'Gesamt Pos.: '+[...gm].map(([u,v])=>esc(amF(v))+' '+esc(u)).join(' · ') : ''}</span></div></td></tr>` : '';
+    const sel = `<select data-amr="typ" aria-label="Berechnung" ${ro}>${['Frei','Flächen','Volumen','Längen','Sonstiges'].map(g=>`<optgroup label="${g}">${AM_TYPES.filter(x=>x.g===g).map(x=>`<option value="${x.k}" ${x.k===T.k?'selected':''}>${esc(x.n)} (${x.u})</option>`).join('')}</optgroup>`).join('')}</select>`;
+    if(r.sub) return `<tbody data-r="${n}" class="amsub"><tr class="amh"><td colspan="5" style="padding-left:18px;border-left:3px solid #f0a35e"><div class="amhead" style="display:flex;gap:6px;align-items:center"><span class="hint" style="flex:none;margin:0">↳</span><input type="text" data-amr="text" value="${esc(r.text||'')}" placeholder="Bezeichnung (optional), z. B. Treppenturm 3" aria-label="Bezeichnung der Rechenzeile" style="flex:1;min-width:0" ${ro}><button class="x" type="button" data-amrm="${n}" aria-label="Rechenzeile entfernen" ${ro} style="flex:none">×</button></div>
+      <div class="amhead" style="display:flex;gap:10px;align-items:center;margin-top:6px">${sel}${T.k==='stk' ? `<select data-amr="eh" aria-label="Einheit" style="width:auto" ${ro}>${[['','Einheit automatisch'],['Stk','Stk'],['h','h'],['m','m'],['m²','m²'],['m³','m³'],['t','t'],['kg','kg'],['psch','psch']].map(([v,l])=>`<option value="${v}" ${(r.eh||'')===v?'selected':''}>${l}</option>`).join('')}</select>` : ''}<label class="amneg"><input type="checkbox" data-amr="neg" ${r.neg?'checked':''} ${ro}> Abzug</label></div><div class="amfm" data-amcs style="font-weight:600">${esc(amCs(r))}</div></td></tr>
+      <tr class="amv">${inp('anz','Anzahl')}${inp('a',L.a)}${inp('b',L.b)}${inp('c',L.c)}<td class="g" data-amres>${c.used ? esc(amF(c.v))+' '+esc(c.u) : ''}</td></tr>${fuss}</tbody>`;
     return `<tbody data-r="${n}"><tr class="amh"><td colspan="5"><div class="amhead" style="display:flex;gap:6px;align-items:flex-start"><input type="text" data-amr="pos" value="${esc(r.pos||'')}" placeholder="Pos.-Nr." aria-label="Positionsnummer" style="width:84px;flex:none" ${ro}><textarea data-amr="text" rows="${Math.min(5,Math.max(2,Math.ceil(String(r.text||'').length/26)))}" placeholder="1. Zeile: Kurztext der Position (wird unterstrichen). Weitere Zeilen: Beschreibung, Massenermittlung, Zeitraum" aria-label="Bezeichnung" style="flex:1;min-width:0;min-height:0;font:inherit;line-height:1.3;padding:8px;border:1px solid var(--line,#bbb);border-radius:8px;background:inherit;color:inherit;resize:vertical" ${ro}>${esc(r.text)}</textarea><button class="x" type="button" data-amrm="${n}" aria-label="Position entfernen" ${ro} style="flex:none">×</button></div>
       <div class="amhead" style="display:flex;gap:10px;align-items:center;margin-top:6px"><select data-amr="typ" aria-label="Berechnung" ${ro}>${['Frei','Flächen','Volumen','Längen','Sonstiges'].map(g=>`<optgroup label="${g}">${AM_TYPES.filter(x=>x.g===g).map(x=>`<option value="${x.k}" ${x.k===T.k?'selected':''}>${esc(x.n)} (${x.u})</option>`).join('')}</optgroup>`).join('')}</select>${T.k==='stk' ? `<select data-amr="eh" aria-label="Einheit" style="width:auto" ${ro}>${[['','Einheit automatisch'],['Stk','Stk'],['h','h'],['m','m'],['m²','m²'],['m³','m³'],['t','t'],['kg','kg'],['psch','psch']].map(([v,l])=>`<option value="${v}" ${(r.eh||'')===v?'selected':''}>${l}</option>`).join('')}</select>` : ''}<label class="amneg"><input type="checkbox" data-amr="neg" ${r.neg?'checked':''} ${ro}> Abzug</label></div><div class="amfm">Formel: ${esc(amFm(T))}</div><div class="amfm" data-amcs style="font-weight:600">${esc(amCs(r))}</div></td></tr>
-      <tr class="amv">${inp('anz','Anzahl')}${inp('a',L.a)}${inp('b',L.b)}${inp('c',L.c)}<td class="g" data-amres>${c.used ? esc(amF(c.v))+' '+esc(c.u) : ''}</td></tr></tbody>`;
+      <tr class="amv">${inp('anz','Anzahl')}${inp('a',L.a)}${inp('b',L.b)}${inp('c',L.c)}<td class="g" data-amres>${c.used ? esc(amF(c.v))+' '+esc(c.u) : ''}</td></tr>${fuss}</tbody>`;
   }).join('');
   const sums = amSums(t);
   $('#main').innerHTML = `<div class="sheet">
@@ -4062,7 +4070,8 @@ document.addEventListener('click', ev=>{
   const t = ev.target.closest('button'); if(!t || tab!=='doku') return;
   const d = dkCur && dk.get(dkCur); if(!d || d.typ!=='aufm' || !d.tln) return;
   if(t.id==='amAddRow' && canWrite){ openPick('new'); return; }
-  if(t.dataset.amrm!==undefined && canWrite){ d.tln.rows.splice(+t.dataset.amrm,1); dkSave(d); renderDoku(); return; }
+  if(t.dataset.amsub!==undefined && canWrite){ const i = +t.dataset.amsub, vor = d.tln.rows[i] || {}; d.tln.rows.splice(i+1, 0, {sub:true, typ: vor.typ || 'm3', text:'', anz:'', a:'', b:'', c:'', eh: vor.eh || ''}); dkSave(d); renderDoku(); setTimeout(()=>{ const z = document.querySelector(`tbody[data-r="${i+1}"] [data-amr="text"]`); if(z){ z.scrollIntoView({block:'center'}); z.focus(); } }, 50); return; }
+  if(t.dataset.amrm!==undefined && canWrite){ const i = +t.dataset.amrm, rs = d.tln.rows; if(!rs[i].sub && rs[i+1] && rs[i+1].sub){ if(!confirm('Position mit allen Rechenzeilen entfernen?')) return; let j = i+1; while(rs[j] && rs[j].sub) j++; rs.splice(i, j-i); } else rs.splice(i,1); dkSave(d); renderDoku(); return; }
   if(t.id==='amNew' && canWrite){ newAm(); return; }
   if(t.id==='amCopy' && canWrite){ copyAm(); return; }
   if(t.id==='amTake' && canWrite){ takeAm(); return; }
@@ -4079,6 +4088,7 @@ document.addEventListener('input', ev=>{
   const d = dk.get(dkCur); if(!d || d.typ!=='aufm' || !d.tln || !canWrite) return;
   const blk = el.closest('[data-r]'); const r = d.tln.rows[+blk.dataset.r]; if(!r) return;
   r[el.dataset.amr] = el.value; const c = amCalc(r); const g = blk.querySelector('[data-amres]'); if(g) g.textContent = c.used ? amF(c.v)+' '+c.u : ''; const cs = blk.querySelector('[data-amcs]'); if(cs) cs.textContent = amCs(r);
+  { const rs = d.tln.rows; let st = +blk.dataset.r; while(st>0 && rs[st].sub) st--; let en = st; while(rs[en+1] && rs[en+1].sub) en++; const gm = new Map(); let gN = 0; rs.slice(st, en+1).forEach(x=>{ const cc = amCalc(x); if(cc.used){ gN++; gm.set(cc.u, (gm.get(cc.u)||0)+cc.v); } }); const gs = document.querySelector(`[data-amgsum="${st}"]`); if(gs) gs.textContent = gN>1 ? 'Gesamt Pos.: '+[...gm].map(([u,v])=>amF(v)+' '+u).join(' · ') : ''; }
   const sm = $('#amSums'), sums = amSums(d.tln); if(sm) sm.innerHTML = sums.length ? sums.map(([u,v])=>`<div><span>Summe ${esc(u)}</span><b>${esc(amF(v))}</b></div>`).join('') : '<span class="hint">Summen erscheinen nach der Eingabe.</span>';
   tlnSchedule(d);
 });
