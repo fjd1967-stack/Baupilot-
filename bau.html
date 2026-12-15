@@ -2089,6 +2089,7 @@ document.addEventListener('click', async ev=>{
   if(t.dataset.dictate){ return dictate(t.dataset.dictate); }
   if(t.id==='dRec'){ if(rec){ dictStop(); } else dictStart(); return; }
   if(t.id==='dOk'){ return dictApply(); }
+  if(t.dataset.pvmail && lastPreview && lastPreview.prot && lastPreview.prot.mail){ closePanel(); return lastPreview.prot.mail(); }
   if(t.dataset.pvwa && lastPreviewDoc){ return pvShare(t.dataset.pvwa); }
   if(t.dataset.pvpdf && lastPreview){ closePanel(); return lastPreview.prot ? lastPreview.prot.exp() : exportPdf(lastPreview.keys, lastPreview.filename); }
   if(t.dataset.preview){ const lab = t.dataset.preview; const keys = lab==='tag' ? [cur] : weekKeys(lab);
@@ -2502,11 +2503,15 @@ async function showPreview(keys, title, filename, prot){
     const doc = new CanvasDoc();
     if(prot) await prot.draw(doc); else for(let i=0;i<keys.length;i++){ if(i) doc.addPage(); await drawDay(doc, keys[i]); }
     const n = doc.pages.length; lastPreviewDoc = doc;
-    openPanel(`<div class="pvbar"><div class="pvhead"><h2>Druckvorschau · ${esc(title)}</h2><span class="hint">${n} Seite${n>1?'n':''} · WhatsApp sendet genau diese Ansicht</span></div>
-      <div class="prow"><button class="btn primary" data-pvwa="img">Per WhatsApp senden</button><button class="btn" data-pvwa="pdf">Als PDF teilen</button><button class="btn" data-pvpdf="1">PDF speichern</button><button class="btn" data-closepanel="1">✕ Schließen</button></div></div>
-      <div class="pvpages"></div><div class="pvfoot"><button class="btn primary" data-pvwa="img">Per WhatsApp senden</button><button class="btn" data-pvwa="pdf">Als PDF teilen</button><button class="btn" data-closepanel="1">✕ Schließen</button></div>`, true);
+    const nurMail = !!(prot && prot.mail); /* Rapporte, Aufmaß, Abschlagsrechnung, Nachtrag: nur per E-Mail */
+    const knoepfe = nurMail ? `<button class="btn primary" data-pvmail="1">✉ Per E-Mail senden</button><button class="btn" data-pvpdf="1">PDF speichern</button><button class="btn" data-closepanel="1">✕ Schließen</button>`
+      : `<button class="btn primary" data-pvwa="img">Per WhatsApp senden</button><button class="btn" data-pvwa="pdf">Als PDF teilen</button><button class="btn" data-pvpdf="1">PDF speichern</button><button class="btn" data-closepanel="1">✕ Schließen</button>`;
+    openPanel(`<div class="pvbar"><div class="pvhead"><h2>Druckvorschau · ${esc(title)}</h2><span class="hint">${n} Seite${n>1?'n':''}${nurMail ? ' · wird als PDF per E-Mail verschickt' : ' · WhatsApp sendet genau diese Ansicht'}</span></div>
+      <div class="prow">${knoepfe}</div></div>
+      <div class="pvpages"></div><div class="pvfoot">${nurMail ? `<button class="btn primary" data-pvmail="1">✉ Per E-Mail senden</button><button class="btn" data-closepanel="1">✕ Schließen</button>` : `<button class="btn primary" data-pvwa="img">Per WhatsApp senden</button><button class="btn" data-pvwa="pdf">Als PDF teilen</button><button class="btn" data-closepanel="1">✕ Schließen</button>`}</div>`, true);
     const box = document.querySelector('#panel .pvpages');
     doc.pages.forEach((c,i)=>{ const w = document.createElement('div'); w.className = 'pvpage'; c.setAttribute('role','img'); c.setAttribute('aria-label',`Seite ${i+1} von ${n}`); w.appendChild(c); const l = document.createElement('small'); l.textContent = `Seite ${i+1} von ${n}`; w.appendChild(l); box.appendChild(w); });
+    if(autoWa && nurMail) autoWa = false;
     if(autoWa){ autoWa = false; if(navigator.userActivation && navigator.userActivation.isActive) pvShare('img'); else toast('Vorschau fertig – oben „Per WhatsApp senden“ antippen', 5000); }
   }catch(err){ autoWa = false; console.error(err); openPanel(`<h2>Druckvorschau DIN A4</h2><p>Die Vorschau konnte nicht erstellt werden.</p><p class="hint">${esc((err&&err.message)||String(err))}</p><div class="prow"><button class="btn" data-closepanel="1">Schließen</button></div>`, true); }
 }
@@ -2719,6 +2724,7 @@ async function waShareFiles(items, title){
       if(b.dataset.waDone || b.dataset.waBtn) return;
       const tx = (b.textContent||'').trim();
       if(!/^(Druckvorschau|Anlegen \+ Druckvorschau)/.test(tx) || /WhatsApp/.test(tx) || b.disabled) return;
+      if(['tlnPrev','amPrev','arPrev','naPrev'].includes(b.id)) return; /* diese Blätter gehen nur per E-Mail */
       b.dataset.waDone = '1';
       const w = document.createElement('button'); w.type = 'button'; w.className = 'btn'; w.dataset.waBtn = '1'; w.textContent = /^Anlegen/.test(tx) ? 'Anlegen + WhatsApp' : 'WhatsApp'; w.style.cssText = 'background:#25D366;color:#073b1a;border-color:#25D366;font-weight:700';
       w.addEventListener('click', ()=>{ autoWa = true; b.click(); });
@@ -3541,7 +3547,7 @@ function tlnMultiPanel(){
     document.querySelectorAll('[data-mv]').forEach(c=>c.onchange = ()=>{ c.checked ? sel.add(c.dataset.mv) : sel.delete(c.dataset.mv); draw(); });
     $('#mvAll').onclick = ()=>{ all.forEach(x=>sel.add(x.id)); draw(); };
     $('#mvNone').onclick = ()=>{ sel.clear(); draw(); };
-    $('#mvPrev').onclick = ()=>{ closePanel(); showPreview([], 'Tagelohnnachweise', tlnFileMulti(ids), {draw: doc=>drawTlnMulti(doc,ids), exp: ()=>exportTlnPdf(ids)}); };
+    $('#mvPrev').onclick = ()=>{ closePanel(); showPreview([], 'Tagelohnnachweise', tlnFileMulti(ids), {draw: doc=>drawTlnMulti(doc,ids), exp: ()=>exportTlnPdf(ids), mail: ()=>tlnMailPanel(ids)}); };
     $('#mvPdf').onclick = ()=>{ closePanel(); exportTlnPdf(ids); };
     $('#mvMail').onclick = ()=>{ closePanel(); tlnMailPanel(ids); };
   };
@@ -3616,7 +3622,7 @@ document.addEventListener('click', ev=>{
   if(t.id==='tlnMulti'){ tlnMultiPanel(); return; }
   if(t.dataset.tlrm!==undefined && canWrite){ d.tln.rows.splice(+t.dataset.tlrm,1); dkSave(d); renderDoku(); return; }
   if(t.dataset.tlsig){ tlnSigPanel(t.dataset.tlsig); return; }
-  if(t.id==='tlnPrev'){ const id = d.id; showPreview([], 'Tagelohnnachweis', tlnFile(d), {draw: doc=>drawTln(doc,id), exp: ()=>exportTlnPdf(id)}); return; }
+  if(t.id==='tlnPrev'){ const id = d.id; showPreview([], 'Tagelohnnachweis', tlnFile(d), {draw: doc=>drawTln(doc,id), exp: ()=>exportTlnPdf(id), mail: ()=>tlnMailPanel(id)}); return; }
   if(t.id==='tlnPdf'){ exportTlnPdf(d.id); return; }
   if(t.id==='tlnMail'){ tlnMailPanel(d.id); return; }
   if(t.id==='tlnDelAsk'){ dkAsk = true; renderDoku(); return; }
@@ -4033,7 +4039,7 @@ function amMultiPanel(){
     document.querySelectorAll('[data-mv]').forEach(c=>c.onchange = ()=>{ c.checked ? sel.add(c.dataset.mv) : sel.delete(c.dataset.mv); draw(); });
     $('#mvAll').onclick = ()=>{ all.forEach(x=>sel.add(x.id)); draw(); };
     $('#mvNone').onclick = ()=>{ sel.clear(); draw(); };
-    $('#mvPrev').onclick = ()=>{ closePanel(); showPreview([], 'Aufmaß-Blätter', amFileMulti(ids), {draw: doc=>drawAmMulti(doc,ids), exp: ()=>exportAmPdf(ids)}); };
+    $('#mvPrev').onclick = ()=>{ closePanel(); showPreview([], 'Aufmaß-Blätter', amFileMulti(ids), {draw: doc=>drawAmMulti(doc,ids), exp: ()=>exportAmPdf(ids), mail: ()=>amMailPanel(ids)}); };
     $('#mvPdf').onclick = ()=>{ closePanel(); exportAmPdf(ids); };
     $('#mvMail').onclick = ()=>{ closePanel(); amMailPanel(ids); };
   };
@@ -4050,7 +4056,7 @@ document.addEventListener('click', ev=>{
   if(t.id==='amDelAsk' && canWrite){ dkAsk = true; renderDoku(); return; }
   if(t.id==='amDelNo'){ dkAsk = false; renderDoku(); return; }
   if(t.id==='amDelYes' && canWrite){ const nr = d.tln.nr; clearTimeout(tlnTimers[d.id]); tlnPend.delete(d.id); dkDel(d.id); dkCur = null; dkAsk = false; renderDoku(); toast('Aufmaß-Blatt Nr. '+nr+' gelöscht', 4000); return; }
-  if(t.id==='amPrev'){ const id = d.id; showPreview([], 'Aufmaß-Blatt', amFile(d), {draw: doc=>drawAm(doc,id), exp: ()=>exportAmPdf(id)}); return; }
+  if(t.id==='amPrev'){ const id = d.id; showPreview([], 'Aufmaß-Blatt', amFile(d), {draw: doc=>drawAm(doc,id), exp: ()=>exportAmPdf(id), mail: ()=>amMailPanel(id)}); return; }
   if(t.id==='amPdf'){ exportAmPdf(d.id); return; }
   if(t.id==='amMail'){ amMailPanel(d.id); return; }
   if(t.id==='amMulti'){ amMultiPanel(); return; }
@@ -4213,7 +4219,7 @@ document.addEventListener('click', ev=>{
   if(t.id==='arAddRow' && canWrite){ d.ar.rows.push({oz:'',text:'',menge:'',me:'',ep:'',aufm:''}); dkSave(d); renderDoku(); return; }
   if(t.dataset.arrm!==undefined && canWrite){ d.ar.rows.splice(+t.dataset.arrm,1); dkSave(d); renderDoku(); return; }
   if(t.id==='arSync' && canWrite){ const r = arSync(d); dkSave(d); renderDoku(); const m = document.querySelector('#arSyncMsg'); if(m) m.textContent = r.upd||r.add ? `Aus Aufmaß-Blättern übernommen: ${r.upd} Position(en) aktualisiert, ${r.add} neu (Einheitspreis dort noch eintragen).` : 'Keine passenden Aufmaß-Blätter mit Mengen gefunden.'; return; }
-  if(t.id==='arPrev'){ const id = d.id; showPreview([], 'Abschlagsrechnung', arFile(d), {draw: doc=>drawAr(doc,id), exp: ()=>exportArPdf(id)}); return; }
+  if(t.id==='arPrev'){ const id = d.id; showPreview([], 'Abschlagsrechnung', arFile(d), {draw: doc=>drawAr(doc,id), exp: ()=>exportArPdf(id), mail: ()=>arMailPanel(id)}); return; }
   if(t.id==='arPdf'){ exportArPdf(d.id); return; }
   if(t.id==='arMail'){ arMailPanel(d.id); return; }
   if(t.id==='arDelAsk'){ dkAsk = true; renderDoku(); return; }
@@ -5421,7 +5427,7 @@ document.addEventListener('click', ev=>{
   if(t.id==='naAdd' && canWrite){ const nums = d.nta.rows.map(r=>+String(r.pos||'').trim()).filter(x=>x>0); d.nta.rows.push(naRowNew(nums.length ? Math.max(...nums)+1 : d.nta.rows.length+1)); dkSave(d); renderDoku(); return; }
   if(t.dataset.narm!==undefined && canWrite){ d.nta.rows.splice(+t.dataset.narm,1); dkSave(d); renderDoku(); return; }
   if(t.id==='naNew' && canWrite){ newNa(); return; }
-  if(t.id==='naPrev'){ showPreview([], 'Nachtrag', naFile(d), {draw: doc=>drawNta(doc,id), exp: ()=>exportNaPdf(id)}); return; }
+  if(t.id==='naPrev'){ showPreview([], 'Nachtrag', naFile(d), {draw: doc=>drawNta(doc,id), exp: ()=>exportNaPdf(id), mail: ()=>naMailPanel(id)}); return; }
   if(t.id==='naPdf'){ exportNaPdf(id); return; }
   if(t.id==='naXls'){ exportNaXlsx(id); return; }
   if(t.id==='naMail'){ naMailPanel(id); return; }
