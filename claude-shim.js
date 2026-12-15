@@ -189,6 +189,22 @@
     sample.json = sample;
   }
 
+  // Neue Version: regelmäßig nachsehen und oben einen Knopf „Jetzt aktualisieren“ zeigen (nichts geht verloren, Eingaben sind gespeichert)
+  try {
+    if ('serviceWorker' in navigator) {
+      var hatte = !!navigator.serviceWorker.controller, gezeigt = false;
+      var pruefen = function () { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update().catch(function () {}); }).catch(function () {}); };
+      setInterval(pruefen, 10 * 60e3); document.addEventListener('visibilitychange', function () { if (!document.hidden) pruefen(); });
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hatte) { hatte = true; return; } if (gezeigt) return; gezeigt = true;
+        var b = document.createElement('button'); b.type = 'button';
+        b.textContent = '⟳ Neue Version von STEMMWERK – hier tippen zum Aktualisieren';
+        b.style.cssText = 'position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:99;padding:12px 18px;border:0;border-radius:999px;background:#c4500a;color:#fff;font:600 15px system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:calc(100% - 24px)';
+        b.onclick = function () { location.reload(); };
+        (document.body || document.documentElement).appendChild(b);
+      });
+    }
+  } catch (e) {}
   window.claude = { use: function (n) { return Promise.resolve({ db: db, assets: assets, mcp: mcp, permissions: permissions, downloads: downloads, sample: sample, user: user }[n] || null); } };
   window.BAU_ROLLE = ROLLE;
 })();
