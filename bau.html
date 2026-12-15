@@ -2836,6 +2836,10 @@ const BB_TOOLS = [['pfeil','➜ Pfeil'],['stift','✏ Stift'],['linie','╱ Lini
     i.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none'; i.tabIndex = -1; i.setAttribute('aria-hidden','true'); document.body.appendChild(i); });
 })();
 const bbLade = src => new Promise((res,rej)=>{ const im = new Image(); im.onload = ()=>res(im); im.onerror = ()=>rej(new Error('Bild nicht ladbar')); im.src = src; });
+function bbTextMass(ctx, s){
+  const fs = s.w*4.5, z = String(s.x).split('\n'); ctx.font = `bold ${fs}px Arial, Helvetica, sans-serif`; ctx.textBaseline = 'top';
+  return [Math.max(...z.map(t=>ctx.measureText(t).width)) + fs*.6, z.length*fs*1.2 + fs*.3];
+}
 function bbZeichne(ctx, s){
   ctx.save(); ctx.strokeStyle = s.f; ctx.fillStyle = s.f; ctx.lineWidth = s.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if(s.t==='stift'){ ctx.beginPath(); s.p.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y)); if(s.p.length===1) ctx.lineTo(s.p[0][0]+.1, s.p[0][1]); ctx.stroke(); }
@@ -2847,8 +2851,7 @@ function bbZeichne(ctx, s){
   else if(s.t==='rechteck') ctx.strokeRect(Math.min(s.a[0],s.b[0]), Math.min(s.a[1],s.b[1]), Math.abs(s.b[0]-s.a[0]), Math.abs(s.b[1]-s.a[1]));
   else if(s.t==='kreis'){ ctx.beginPath(); ctx.ellipse((s.a[0]+s.b[0])/2, (s.a[1]+s.b[1])/2, Math.abs(s.b[0]-s.a[0])/2||1, Math.abs(s.b[1]-s.a[1])/2||1, 0, 0, Math.PI*2); ctx.stroke(); }
   else if(s.t==='text'){
-    const fs = s.w*4.5, z = String(s.x).split('\n'); ctx.font = `bold ${fs}px Arial, Helvetica, sans-serif`; ctx.textBaseline = 'top';
-    const bw = Math.max(...z.map(t=>ctx.measureText(t).width)) + fs*.6, bh = z.length*fs*1.2 + fs*.3;
+    const fs = s.w*4.5, z = String(s.x).split('\n'), [bw, bh] = bbTextMass(ctx, s);
     ctx.fillStyle = (s.f==='#ffffff' || s.f==='#fdd835') ? 'rgba(0,0,0,.65)' : 'rgba(255,255,255,.88)'; ctx.fillRect(s.a[0], s.a[1], bw, bh);
     ctx.fillStyle = s.f; z.forEach((t,i)=>ctx.fillText(t, s.a[0]+fs*.3, s.a[1]+fs*.2+i*fs*1.2));
   }
@@ -2860,40 +2863,50 @@ async function bildMalen(src, mal){
   const sc = Math.min(1, 1600/Math.max(im.naturalWidth, im.naturalHeight)), W = Math.round(im.naturalWidth*sc), H = Math.round(im.naturalHeight*sc), E = Math.max(W,H)/220;
   const k = mal && mal.W ? W/mal.W : 1;
   let shapes = (mal && Array.isArray(mal.s) ? mal.s : []).map(s=>{ const c = JSON.parse(JSON.stringify(s)); const m = p=>[p[0]*k, p[1]*k]; if(c.a) c.a = m(c.a); if(c.b) c.b = m(c.b); if(c.p) c.p = c.p.map(m); c.w *= k; return c; });
-  let tool = 'pfeil', farbe = BB_FARBEN[0][0], dicke = 2, akt = null;
+  let tool = 'pfeil', farbe = BB_FARBEN[0][0], dicke = 2, akt = null, tsz = 1.6, selT = -1, mv = null;
   const ov = document.createElement('div'); ov.className = 'bbov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Bild bearbeiten');
   ov.innerHTML = `<div class="bbbar">${BB_TOOLS.map(([v,l])=>`<button type="button" data-bbt="${v}">${l}</button>`).join('')}<span class="bbsep"></span>
     ${BB_FARBEN.map(([c,n])=>`<button type="button" class="bbf" data-bbc="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}<span class="bbsep"></span>
     ${[[1,'dünn'],[2,'mittel'],[4,'dick']].map(([v,l])=>`<button type="button" data-bbd="${v}">${l}</button>`).join('')}<span class="bbsep"></span>
+    <span class="bbtsz" style="display:none;align-items:center;gap:6px"><span style="color:#ccc;font:600 14px system-ui">Schrift</span><button type="button" data-bbx="tkl" aria-label="Schrift kleiner">A−</button><button type="button" data-bbx="tgr" aria-label="Schrift größer">A+</button><span class="bbsep"></span></span>
     <button type="button" data-bbx="undo">↶ Rückgängig</button><button type="button" data-bbx="clear">Alles löschen</button><span style="flex:1"></span>
     <button type="button" data-bbx="cancel">✕ Abbrechen</button><button type="button" class="bbok" data-bbx="ok">✓ Fertig</button></div>
     <div class="bbwrap"><canvas width="${W}" height="${H}"></canvas></div>`;
   document.body.appendChild(ov); const scrollY = window.scrollY; document.body.style.overflow = 'hidden';
   const cv = ov.querySelector('canvas'), ctx = cv.getContext('2d');
-  const draw = () => { ctx.drawImage(im, 0, 0, W, H); shapes.forEach(s=>bbZeichne(ctx, s)); };
-  const mark = () => { ov.querySelectorAll('[data-bbt]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.bbt===tool)); ov.querySelectorAll('[data-bbc]').forEach(b=>{ b.setAttribute('aria-pressed', b.dataset.bbc===farbe); b.style.outline = b.dataset.bbc===farbe ? '3px solid #f5a623' : ''; }); ov.querySelectorAll('[data-bbd]').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.bbd===dicke)); };
+  const draw = () => { ctx.drawImage(im, 0, 0, W, H); shapes.forEach(s=>bbZeichne(ctx, s));
+    const g = shapes[selT]; if(g && g.t==='text'){ const [bw,bh] = bbTextMass(ctx, g); ctx.save(); ctx.setLineDash([E*2,E*1.4]); ctx.lineWidth = Math.max(2,E*.6); ctx.strokeStyle = '#f5a623'; ctx.strokeRect(g.a[0]-E, g.a[1]-E, bw+E*2, bh+E*2); ctx.restore(); } };
+  const textBei = p => { for(let i=shapes.length-1;i>=0;i--){ const g = shapes[i]; if(g.t!=='text') continue; const [bw,bh] = bbTextMass(ctx, g); if(p[0]>=g.a[0]-E*2 && p[0]<=g.a[0]+bw+E*2 && p[1]>=g.a[1]-E*2 && p[1]<=g.a[1]+bh+E*2) return i; } return -1; };
+  const mark = () => { ov.querySelector('.bbtsz').style.display = tool==='text' ? 'inline-flex' : 'none'; ov.querySelectorAll('[data-bbt]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.bbt===tool)); ov.querySelectorAll('[data-bbc]').forEach(b=>{ b.setAttribute('aria-pressed', b.dataset.bbc===farbe); b.style.outline = b.dataset.bbc===farbe ? '3px solid #f5a623' : ''; }); ov.querySelectorAll('[data-bbd]').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.bbd===dicke)); };
   const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX-r.left)*W/r.width), Math.round((e.clientY-r.top)*H/r.height)]; };
   draw(); mark();
   cv.addEventListener('pointerdown', e=>{
     e.preventDefault(); const p = pos(e);
-    if(tool==='text'){ const tx = prompt('Text für das Bild:'); if(tx && tx.trim()){ shapes.push({t:'text', a:p, f:farbe, w:dicke*E*1.4, x:tx.trim()}); draw(); } return; }
+    if(tool==='text'){
+      const hit = textBei(p);
+      if(hit>=0){ mv = {i:hit, war:selT===hit, d:[p[0]-shapes[hit].a[0], p[1]-shapes[hit].a[1]], weg:0}; selT = hit; try{ cv.setPointerCapture(e.pointerId); }catch(_){} draw(); return; }
+      const tx = prompt('Text für das Bild:'); if(tx && tx.trim()){ shapes.push({t:'text', a:p, f:farbe, w:tsz*E, x:tx.trim()}); selT = shapes.length-1; draw(); toast('Größe mit A− / A+ ändern · Text antippen und ziehen zum Verschieben', 3500); } return;
+    }
     try{ cv.setPointerCapture(e.pointerId); }catch(_){}
     akt = tool==='stift' ? {t:'stift', p:[p], f:farbe, w:dicke*E} : {t:tool, a:p, b:p, f:farbe, w:dicke*E}; shapes.push(akt); draw();
   });
-  cv.addEventListener('pointermove', e=>{ if(!akt) return; e.preventDefault(); const p = pos(e); if(akt.t==='stift') akt.p.push(p); else akt.b = p; draw(); });
-  const up = () => { if(!akt) return; if(akt.t!=='stift' && Math.hypot(akt.b[0]-akt.a[0], akt.b[1]-akt.a[1]) < E*2) shapes.pop(); akt = null; draw(); };
+  cv.addEventListener('pointermove', e=>{ if(mv){ e.preventDefault(); const p = pos(e), g = shapes[mv.i]; const n = [p[0]-mv.d[0], p[1]-mv.d[1]]; mv.weg += Math.hypot(n[0]-g.a[0], n[1]-g.a[1]); g.a = n; draw(); return; } if(!akt) return; e.preventDefault(); const p = pos(e); if(akt.t==='stift') akt.p.push(p); else akt.b = p; draw(); });
+  const up = () => { if(mv){ const m = mv; mv = null; if(m.war && m.weg < E*2){ const g = shapes[m.i]; const tx = prompt('Text ändern (leer = Text löschen):', g.x); if(tx!==null){ if(tx.trim()) g.x = tx.trim(); else { shapes.splice(m.i,1); selT = -1; } } } draw(); return; } if(!akt) return; if(akt.t!=='stift' && Math.hypot(akt.b[0]-akt.a[0], akt.b[1]-akt.a[1]) < E*2) shapes.pop(); akt = null; draw(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   return await new Promise(resolve=>{
     const zu = r => { ov.remove(); document.body.style.overflow = ''; window.scrollTo(0, scrollY); resolve(r); };
     ov.addEventListener('click', e=>{
       const b = e.target.closest('button'); if(!b) return;
-      if(b.dataset.bbt){ tool = b.dataset.bbt; mark(); if(tool==='text') toast('Jetzt ins Bild tippen, wo der Text stehen soll', 3000); }
-      else if(b.dataset.bbc){ farbe = b.dataset.bbc; mark(); }
+      if(b.dataset.bbt){ tool = b.dataset.bbt; if(tool!=='text'){ selT = -1; draw(); } mark(); if(tool==='text') toast('Jetzt ins Bild tippen, wo der Text stehen soll', 3000); }
+      else if(b.dataset.bbc){ farbe = b.dataset.bbc; if(tool==='text' && shapes[selT] && shapes[selT].t==='text'){ shapes[selT].f = farbe; draw(); } mark(); }
       else if(b.dataset.bbd){ dicke = +b.dataset.bbd; mark(); }
-      else if(b.dataset.bbx==='undo'){ shapes.pop(); draw(); }
+      else if(b.dataset.bbx==='tkl' || b.dataset.bbx==='tgr'){ const f = b.dataset.bbx==='tgr' ? 1.25 : .8, g = shapes[selT];
+        if(g && g.t==='text'){ g.w = Math.min(E*8, Math.max(E*.5, g.w*f)); tsz = g.w/E; } else tsz = Math.min(8, Math.max(.5, tsz*f));
+        draw(); toast('Schriftgröße '+Math.round(tsz/1.6*100)+' %', 1200); }
+      else if(b.dataset.bbx==='undo'){ shapes.pop(); selT = -1; draw(); }
       else if(b.dataset.bbx==='clear'){ if(shapes.length && confirm('Alle Zeichnungen in diesem Bild löschen?')){ shapes = []; draw(); } }
       else if(b.dataset.bbx==='cancel'){ if(!shapes.length || confirm('Änderungen verwerfen?')) zu(null); }
-      else if(b.dataset.bbx==='ok'){ draw(); cv.toBlob(bl=>zu(bl ? {blob:bl, mal:{W, H, s:shapes}} : null), 'image/jpeg', .85); }
+      else if(b.dataset.bbx==='ok'){ selT = -1; draw(); cv.toBlob(bl=>zu(bl ? {blob:bl, mal:{W, H, s:shapes}} : null), 'image/jpeg', .85); }
     });
   });
 }
