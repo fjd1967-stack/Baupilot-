@@ -5698,8 +5698,10 @@ function takeSelK(d){ const sel = trSel.kq_text; if(sel && trActive(sel).length)
 
 /* ---------- Rückmeldung „ERLEDIGT 17" aus WhatsApp einlesen ---------- */
 const WA_DONE = /(erledigt|fertig|done|finished|gotowe|gotowy|zrobione|bitti|tamam|terminat|gata|p[eë]rfunduar|готово|завършено|έγινε|ολοκληρώθηκε)\s*[:\-]?\s*(?:nr\.?|no\.?|numer|#)?\s*(\d{1,5})/giu;
-function waDoneUrl(d){ const num = String((bconf&&bconf.waRueck)||'').replace(/\D/g,''); const msg = 'ERLEDIGT '+d.nr+(d.ausf?' – '+d.ausf:'')+' – '+String(d.text||'').replace(/\s+/g,' ').slice(0,40); return 'https://wa.me/'+num+'?text='+encodeURIComponent(msg); }
-function waDoneText(d){ return 'Aufgabe Nr. '+d.nr+(d.ausf?' für '+d.ausf:'')+' fertig? Hier tippen, dann in WhatsApp auf Senden:\n'+waDoneUrl(d); }
+/* Rückmelde-Nummer: eingetragene Nummer, sonst Handynummer aus dem Profil; 0171… / +49 … / 0049… → 49171… */
+function waNr(s){ let n = String(s||'').replace(/[^\d+]/g,''); if(n.startsWith('+')) n = n.slice(1); else if(n.startsWith('00')) n = n.slice(2); else if(n.startsWith('0')) n = '49'+n.slice(1); return n.replace(/\D/g,''); }
+function waDoneUrl(d){ const num = waNr((bconf&&bconf.waRueck) || window.__HANDY || ''); return 'https://wa.me/'+num+'?text='+encodeURIComponent('ERLEDIGT '+d.nr); }
+function waDoneText(d){ const nr = waNr((bconf&&bconf.waRueck) || window.__HANDY || ''); return 'Aufgabe Nr. '+d.nr+(d.ausf?' für '+d.ausf:'')+'.\nWenn fertig, einfach mit „ERLEDIGT '+d.nr+'“ antworten'+(nr ? ' oder hier tippen:\n'+waDoneUrl(d) : '.'); }
 let wrHits = [];
 function waInPanel(){
   openPanel(`<h2>Rückmeldung aus WhatsApp</h2>
@@ -5761,7 +5763,7 @@ function renderTodos(){
         <div class="prow" style="margin-top:10px"><button class="btn primary" id="tAdd" ${ro}>+ Aufgabe hinzufügen</button><button class="btn" id="tAddPrev" ${ro}>Anlegen + Druckvorschau</button><button class="btn" id="tAddMail" ${ro}>Anlegen + per E-Mail senden</button></div>
         <label for="tq_mail" hidden style="margin-top:14px;display:block">Erinnerungen per E-Mail an <small>(Adresse, automatisch gespeichert)</small></label><input type="text" id="tq_mail" hidden data-bc="erinnMail" inputmode="email" autocapitalize="none" value="${esc(bconf.erinnMail||'')}" placeholder="name@beispiel.de" ${ro}>
         <p class="hint" hidden style="margin:8px 0 0">Jeden Morgen gegen 7 Uhr kommt eine Mitteilung aufs Handy und – wenn oben eine Adresse steht – eine E-Mail, sobald Aufgaben nach ihrer Erinnerungseinstellung fällig oder überfällig sind. Pro Aufgabe einstellbar: keine Erinnerung, Tage vorher oder ein eigenes Datum.</p></div>
-      <div class="sec"><label for="tq_wanr">WhatsApp-Nummer für „Erledigt"-Rückmeldungen <small>(Bauleiter, mit Vorwahl ohne +, z. B. 4917112345678; leer = Chat wird beim Antippen gewählt)</small></label><input type="text" id="tq_wanr" data-bc="waRueck" inputmode="tel" value="${esc(bconf.waRueck||'')}" placeholder="4917112345678" ${ro}></div>
+      <div class="sec"><label for="tq_wanr">WhatsApp-Nummer für „Erledigt"-Rückmeldungen <small>(Bauleiter, z. B. 0171 12345678; leer = Handynummer aus deinem Profil${window.__HANDY?': '+esc(window.__HANDY):', dort ist keine eingetragen – dann muss der Empfänger den Chat selbst wählen'})</small></label><input type="text" id="tq_wanr" data-bc="waRueck" inputmode="tel" value="${esc(bconf.waRueck||'')}" placeholder="4917112345678" ${ro}></div>
       <div class="sec"><h2>Offen (${open.length})</h2><div class="prow" style="margin:0"><button class="btn" id="tWaIn" ${ro} style="background:#25D366;color:#073b1a;border-color:#25D366;font-weight:700">Rückmeldung aus WhatsApp einlesen</button></div></div>
       ${open.length ? open.map(row).join('') : '<div class="sec"><p>Keine offenen Aufgaben.</p></div>'}
       ${done.length ? `<div class="sec"><button class="btn small" id="tToggleDone">${tshowDone?'▾':'▸'} Erledigt (${done.length})</button></div>${tshowDone ? done.map(row).join('') : ''}` : ''}

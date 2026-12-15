@@ -29,7 +29,7 @@
   var FD = LOKAL ? { name: PROFIL.firma || '', strasse: PROFIL.fstrasse || '', plz: PROFIL.fplz || '', ort: PROFIL.fort || '', tel: PROFIL.ftel || '', fax: PROFIL.ffax || '', mail: PROFIL.fmail || '', web: PROFIL.fweb || '' } : (sync('/api/firma') || {}), PR = LOKAL ? { handy: PROFIL.tel, email: PROFIL.mail, zusatz: PROFIL.zusatz } : (sync('/api/profil') || {});
   ROLLE.chef = ME.rolle === 'chef';
   var F = { name: FD.name || ME.firma || '', strasse: FD.strasse || '', plz: FD.plz || '', ort: FD.ort || '', tel: FD.tel || '', fax: FD.fax || '', belegvorlage: FD.belegvorlage || '', belegkategorien: FD.belegkategorien, mail: FD.mail || '', web: FD.web || '' };
-  window.__ME = ME; window.__F = F;
+  window.__ME = ME; window.__F = F; window.__HANDY = String(PR.handy || '');
   window.__ZUSATZ = String(PR.zusatz || ('Bauleitung ' + (ME.name || ''))).trim();
   window.__RUECK = 'Rückfragen und Rückantwort bitte an ' + ME.name + (PR.handy ? ', T: ' + PR.handy : '') + ((PR.email || ME.rolle === 'chef' && F.mail) ? ', E-Mail: ' + (PR.email || F.mail) : '') + '.';
   window.__FUSS1 = (F.name + '  •  ' + F.strasse + '  •  ' + F.plz + ' ' + F.ort).toUpperCase().replace(/GMBH/, 'GmbH');
